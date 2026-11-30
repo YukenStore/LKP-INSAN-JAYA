@@ -20,6 +20,7 @@ const CONFIG = {
         'ildanazila15@gmail.com',
         'gustianimeli970@gmail.com',
         'natasyaawulandarii2@gmail.com',
+        'rifadelvinsatriavigo@gmail.com',
     ],
     KARYAWAN_NON_GURU: [
         "Natasya Wulandari"
@@ -34,7 +35,7 @@ const CONFIG = {
     },
     GURU_BY_PROGRAM: {
         "bimbel": ["Agun Ikhsan Ramadhan", "Usniatun Sudiarsih, SH", "Meli Gustiani", "Ildatun Nazila S.E"],
-        "bahasa inggris": ["Tri Zahara, S.Pd", "Wasaluwa"],
+        "bahasa inggris": ["Tri Zahara, S.Pd", "Wasaluwa", "Rifa Delvin Satria Vigo"],
         "calistung": ["Usniatun Sudiarsih, SH"],
         "bahasa arab": ["Ayu Nurhasanah, S.Sos","Agun Ikhsan Ramadhan"],
         "komputer": ["Nova Damayanti"],
