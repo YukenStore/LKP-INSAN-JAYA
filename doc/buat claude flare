@@ -37,6 +37,7 @@ const GURU_EMAILS = [
   'gustianimeli970@gmail.com',
   'natasyaawulandarii2@gmail.com',
   'rifadelvinsatriavigo@gmail.com',
+  'mraehanaditio11@gmail.com',
 ];
 
 export default {

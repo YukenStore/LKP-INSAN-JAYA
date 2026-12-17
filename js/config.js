@@ -21,6 +21,7 @@ const CONFIG = {
         'gustianimeli970@gmail.com',
         'natasyaawulandarii2@gmail.com',
         'rifadelvinsatriavigo@gmail.com',
+        'mraehanaditio11@gmail.com',
     ],
     KARYAWAN_NON_GURU: [
         "Natasya Wulandari"
@@ -31,7 +32,8 @@ const CONFIG = {
         "bahasa arab": ["Iqra + B Arab Dasar"],
         "komputer": ["SD", "SMP", "SMA"],
         "calistung": ["Baca + Tulis + Hitung"],
-        "menggambar & mewarnai": ["Gambar + Warna"]
+        "menggambar & mewarnai": ["Gambar + Warna"],
+        "desain grafis": ["Kelas Dasar"]
     },
     GURU_BY_PROGRAM: {
         "bimbel": ["Agun Ikhsan Ramadhan", "Usniatun Sudiarsih, SH", "Meli Gustiani", "Ildatun Nazila S.E"],
@@ -39,6 +41,7 @@ const CONFIG = {
         "calistung": ["Usniatun Sudiarsih, SH"],
         "bahasa arab": ["Ayu Nurhasanah, S.Sos","Agun Ikhsan Ramadhan"],
         "komputer": ["Nova Damayanti"],
-        "menggambar & mewarnai": ["Futria Tamasari S.Hum"]
+        "menggambar & mewarnai": ["Futria Tamasari S.Hum"],
+        "desain grafis": ["M Raehan Aditio"]
     }
 };
