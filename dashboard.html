@@ -11,8 +11,8 @@
 
     <script src="https://cdn.tailwindcss.com"></script>
 
-    <script src="js/config.js?v=5.0"></script>
-    <script src="js/common.js?v=5.0"></script>
+    <script src="js/config.js?v=5.2"></script>
+    <script src="js/common.js?v=5.2"></script>
     <script>
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('sw.js')
@@ -117,7 +117,7 @@
                 <!-- Total Siswa Per Program -->
                 <div class="bg-white rounded-xl border border-slate-200 shadow-sm mt-4 p-4">
                     <p class="text-xs md:text-sm font-bold text-slate-600 mb-3">Total Siswa Sesuai Program</p>
-                    <div id="programStatsContainer" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
+                    <div id="programStatsContainer" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-3">
                     </div>
                 </div>
 
@@ -185,12 +185,6 @@
                             <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-widest mb-2">Program</label>
                             <select id="editProgram" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-violet-500 appearance-none bg-no-repeat bg-[right_1rem_center] bg-[url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20width%3D%2220%22%20height%3D%2220%22%20viewBox%3D%220%200%2020%2020%22%20fill%3D%22none%22%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%3E%3Cpath%20d%3D%22M5%207L10%2012L15%207%22%20stroke%3D%22%2364748b%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E')]">
                                 <option value="" disabled selected>Pilih program...</option>
-                                <option value="bahasa arab">Bahasa Arab</option>
-                                <option value="bahasa inggris">Bahasa Inggris</option>
-                                <option value="bimbel">Bimbel</option>
-                                <option value="calistung">Calistung</option>
-                                <option value="komputer">Komputer</option>
-                                <option value="menggambar & mewarnai">Menggambar & Mewarnai</option>
                             </select>
                         </div>
                         <div>
@@ -276,17 +270,37 @@
 
         function populateKelasGuru(prog, kelasEl, guruEl, defaultKelas = "", defaultGuru = "") {
             kelasEl.innerHTML = '<option value="" disabled selected>Pilih kelas...</option>';
-            if (CONFIG.CLASSES_BY_PROGRAM[prog]) {
-                CONFIG.CLASSES_BY_PROGRAM[prog].forEach(kelas => {
-                    kelasEl.innerHTML += `<option value="${kelas}" ${kelas === defaultKelas ? 'selected' : ''}>${kelas}</option>`;
-                });
+            const classes = getClassesByProgram(prog);
+            classes.forEach(kelas => {
+                const opt = document.createElement('option');
+                opt.value = kelas;
+                opt.textContent = kelas;
+                if (kelas === defaultKelas) opt.selected = true;
+                kelasEl.appendChild(opt);
+            });
+            if (defaultKelas && !classes.includes(defaultKelas)) {
+                const opt = document.createElement('option');
+                opt.value = defaultKelas;
+                opt.textContent = defaultKelas;
+                opt.selected = true;
+                kelasEl.appendChild(opt);
             }
 
             guruEl.innerHTML = '<option value="" disabled selected>Pilih guru...</option>';
-            if (CONFIG.GURU_BY_PROGRAM[prog]) {
-                CONFIG.GURU_BY_PROGRAM[prog].forEach(guru => {
-                    guruEl.innerHTML += `<option value="${guru}" ${guru === defaultGuru ? 'selected' : ''}>${guru}</option>`;
-                });
+            const gurus = getGuruByProgram(prog);
+            gurus.forEach(guru => {
+                const opt = document.createElement('option');
+                opt.value = guru;
+                opt.textContent = guru;
+                if (guru === defaultGuru) opt.selected = true;
+                guruEl.appendChild(opt);
+            });
+            if (defaultGuru && !gurus.includes(defaultGuru)) {
+                const opt = document.createElement('option');
+                opt.value = defaultGuru;
+                opt.textContent = defaultGuru;
+                opt.selected = true;
+                guruEl.appendChild(opt);
             }
         }
 
@@ -403,7 +417,17 @@
             document.getElementById('editNama').value = siswa.nama_siswa || '';
             
             const progEl = document.getElementById('editProgram');
-            progEl.value = (siswa.program || '').toLowerCase();
+            if (progEl.options.length <= 1) {
+                populateProgramOptions(progEl, 'Pilih program...', true);
+            }
+            const siswaProg = (siswa.program || '').toLowerCase().trim();
+            if (siswaProg && !Array.from(progEl.options).some(opt => opt.value === siswaProg)) {
+                const extraOpt = document.createElement('option');
+                extraOpt.value = siswaProg;
+                extraOpt.textContent = formatProgramLabel(siswaProg);
+                progEl.appendChild(extraOpt);
+            }
+            progEl.value = siswaProg;
             
             populateKelasGuru(progEl.value, document.getElementById('editKelas'), document.getElementById('editGuru'), siswa.kelas, siswa.guru);
             
@@ -638,10 +662,10 @@
             const jadwal = document.getElementById('filterJadwal')?.value.toLowerCase() || '';
 
             const filtered = allData.filter(s =>
-                s.nama_siswa.toLowerCase().includes(nama) &&
-                (program === '' || s.program === program) &&
+                (s.nama_siswa || '').toLowerCase().includes(nama) &&
+                (program === '' || (s.program || '').toLowerCase().trim() === program) &&
                 (kelas === '' || s.kelas === kelas) &&
-                s.guru.toLowerCase().includes(guru) &&
+                (s.guru || '').toLowerCase().includes(guru) &&
                 (s.jadwal || '').toLowerCase().includes(jadwal)
             );
 
@@ -654,8 +678,16 @@
         }
 
         function initFilterOptions(data) {
-            const programSet = [...new Set(data.map(d => d.program))].sort((a, b) => a.localeCompare(b, 'id', { sensitivity: 'base' }));
-            const kelasSet = [...new Set(data.map(d => d.kelas))].sort((a, b) => a.localeCompare(b, 'id', { sensitivity: 'base' }));
+            const programSet = [...new Set([
+                ...getConfiguredPrograms(),
+                ...data.map(d => (d.program || '').toLowerCase().trim()).filter(Boolean)
+            ])].sort((a, b) => a.localeCompare(b, 'id', { sensitivity: 'base' }));
+
+            const configKelas = Object.values(CONFIG.CLASSES_BY_PROGRAM || {}).reduce((acc, val) => acc.concat(val), []);
+            const kelasSet = [...new Set([
+                ...configKelas,
+                ...data.map(d => d.kelas).filter(Boolean)
+            ])].sort((a, b) => a.localeCompare(b, 'id', { sensitivity: 'base' }));
 
             const progEl = document.getElementById('filterProgram');
             const kelasEl = document.getElementById('filterKelas');
@@ -663,24 +695,40 @@
             progEl.innerHTML = '<option value="">Semua Program</option>';
             kelasEl.innerHTML = '<option value="">Semua Kelas</option>';
 
-            programSet.forEach(p => progEl.innerHTML += `<option value="${p}">${p}</option>`);
-            kelasSet.forEach(k => kelasEl.innerHTML += `<option value="${k}">${k}</option>`);
+            programSet.forEach(p => {
+                const opt = document.createElement('option');
+                opt.value = p;
+                opt.textContent = formatProgramLabel(p);
+                progEl.appendChild(opt);
+            });
+            kelasSet.forEach(k => {
+                const opt = document.createElement('option');
+                opt.value = k;
+                opt.textContent = k;
+                kelasEl.appendChild(opt);
+            });
         }
 
         function renderProgramStats(data) {
             const container = document.getElementById('programStatsContainer');
             const countMap = {};
 
-            data.forEach(s => {
-                const prog = (s.program || '').toLowerCase();
-                countMap[prog] = (countMap[prog] || 0) + 1;
+            getConfiguredPrograms().forEach(prog => {
+                countMap[prog] = 0;
             });
 
-            // Urutkan berdasarkan jumlah siswa terbanyak
-            const sorted = Object.entries(countMap).sort((a, b) => b[1] - a[1]);
+            data.forEach(s => {
+                const prog = (s.program || '').toLowerCase().trim();
+                if (prog) {
+                    countMap[prog] = (countMap[prog] || 0) + 1;
+                }
+            });
+
+            // Urutkan berdasarkan jumlah siswa terbanyak, lalu alfabetis
+            const sorted = Object.entries(countMap).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'id', { sensitivity: 'base' }));
 
             container.innerHTML = sorted.map(([prog, count]) => {
-                const label = prog.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+                const label = formatProgramLabel(prog);
                 return `
                     <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col items-center justify-between hover:border-violet-300 hover:bg-violet-50/30 transition-all cursor-default">
                         <p class="text-[10px] md:text-xs font-semibold text-slate-500 text-center leading-tight flex-1 flex items-center">${label}</p>
@@ -742,6 +790,7 @@
 
             const progEl = document.getElementById('editProgram');
             if (progEl) {
+                populateProgramOptions(progEl, 'Pilih program...', true);
                 progEl.addEventListener('change', (e) => {
                     populateKelasGuru(e.target.value, document.getElementById('editKelas'), document.getElementById('editGuru'));
                 });

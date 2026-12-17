@@ -11,8 +11,8 @@
 
     <script src="https://cdn.tailwindcss.com"></script>
 
-    <script src="js/config.js?v=5.0"></script>
-    <script src="js/common.js?v=5.0"></script>
+    <script src="js/config.js?v=5.2"></script>
+    <script src="js/common.js?v=5.2"></script>
     <script>
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('sw.js')
@@ -194,8 +194,17 @@
 
                 // Group by program -> guru -> list siswa
                 groupedData = {}; // reset grouped data
+
+                // Pre-seed semua program & guru dari config.js agar langsung terbaca meski belum ada siswa
+                getConfiguredPrograms().forEach(prog => {
+                    if (!groupedData[prog]) groupedData[prog] = {};
+                    getGuruByProgram(prog).forEach(guru => {
+                        if (!groupedData[prog][guru]) groupedData[prog][guru] = [];
+                    });
+                });
+
                 data.forEach(item => {
-                    const prog = item.program ? item.program.toLowerCase() : 'lainnya';
+                    const prog = item.program ? item.program.toLowerCase().trim() : 'lainnya';
                     if (!groupedData[prog]) groupedData[prog] = {};
                     
                     const guru = item.guru || 'Tanpa Instruktur';
@@ -206,9 +215,11 @@
 
                 const inpProgram = document.getElementById('inpProgram');
                 inpProgram.innerHTML = '<option value="">Pilih Program...</option>';
-                Object.keys(groupedData).sort().forEach(prog => {
-                    const progName = prog.replace(/\b\w/g, c => c.toUpperCase());
-                    inpProgram.innerHTML += `<option value="${prog}">${progName}</option>`;
+                Object.keys(groupedData).sort((a, b) => a.localeCompare(b, 'id', { sensitivity: 'base' })).forEach(prog => {
+                    const opt = document.createElement('option');
+                    opt.value = prog;
+                    opt.textContent = formatProgramLabel(prog);
+                    inpProgram.appendChild(opt);
                 });
             } catch (error) {
                 console.error("Gagal load data untuk absensi:", error);
@@ -228,10 +239,18 @@
             hideAbsensiUI();
 
             if (prog && groupedData[prog]) {
-                Object.keys(groupedData[prog]).sort().forEach(guru => {
-                    inpGuru.innerHTML += `<option value="${guru}">${guru}</option>`;
-                });
-                inpGuru.disabled = false;
+                const gurus = Object.keys(groupedData[prog]).sort((a, b) => a.localeCompare(b, 'id', { sensitivity: 'base' }));
+                if (gurus.length === 0) {
+                    inpGuru.innerHTML = '<option value="">Belum ada instruktur...</option>';
+                } else {
+                    gurus.forEach(guru => {
+                        const opt = document.createElement('option');
+                        opt.value = guru;
+                        opt.textContent = guru;
+                        inpGuru.appendChild(opt);
+                    });
+                    inpGuru.disabled = false;
+                }
             }
         }
 
@@ -245,11 +264,18 @@
             hideAbsensiUI();
 
             if (prog && guru && groupedData[prog][guru]) {
-                groupedData[prog][guru].forEach(siswa => {
-                    const siswaName = siswa.nama_siswa ? siswa.nama_siswa.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()) : '';
-                    inpSiswa.innerHTML += `<option value="${siswa.id}">${siswaName}</option>`;
-                });
-                inpSiswa.disabled = false;
+                if (groupedData[prog][guru].length === 0) {
+                    inpSiswa.innerHTML = '<option value="">Belum ada siswa...</option>';
+                } else {
+                    groupedData[prog][guru].forEach(siswa => {
+                        const siswaName = siswa.nama_siswa ? siswa.nama_siswa.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()) : '';
+                        const opt = document.createElement('option');
+                        opt.value = siswa.id;
+                        opt.textContent = siswaName;
+                        inpSiswa.appendChild(opt);
+                    });
+                    inpSiswa.disabled = false;
+                }
             }
         }
 

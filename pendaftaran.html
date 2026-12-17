@@ -11,8 +11,8 @@
 
     <script src="https://cdn.tailwindcss.com"></script>
 
-    <script src="js/config.js?v=5.0"></script>
-    <script src="js/common.js?v=5.0"></script>
+    <script src="js/config.js?v=5.2"></script>
+    <script src="js/common.js?v=5.2"></script>
     <script>
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('sw.js')
@@ -103,12 +103,6 @@
                                 <select id="program" name="program" required
                                     class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-violet-500 appearance-none bg-no-repeat bg-[right_1rem_center] bg-[url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20width%3D%2220%22%20height%3D%2220%22%20viewBox%3D%220%200%2020%2020%22%20fill%3D%22none%22%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%3E%3Cpath%20d%3D%22M5%207L10%2012L15%207%22%20stroke%3D%22%2364748b%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E')]">
                                     <option value="" disabled selected>Pilih program...</option>
-                                    <option value="bahasa arab">Bahasa Arab</option>
-                                    <option value="bahasa inggris">Bahasa Inggris</option>
-                                    <option value="bimbel">Bimbel</option>
-                                    <option value="calistung">Calistung</option>
-                                    <option value="komputer">Komputer</option>
-                                    <option value="menggambar & mewarnai">Menggambar & Mewarnai</option>
                                 </select>
                             </div>
                             <div>
@@ -253,24 +247,29 @@
                 });
             });
 
-            document.getElementById('program').addEventListener('change', (e) => {
+            const programSelect = document.getElementById('program');
+            populateProgramOptions(programSelect, 'Pilih program...', true);
+
+            programSelect.addEventListener('change', (e) => {
                 const prog = e.target.value;
                 const kelasSelect = document.getElementById('kelas');
                 const guruSelect = document.getElementById('guru');
 
                 kelasSelect.innerHTML = '<option value="" disabled selected>Pilih kelas...</option>';
-                if (CONFIG.CLASSES_BY_PROGRAM[prog]) {
-                    CONFIG.CLASSES_BY_PROGRAM[prog].forEach(kelas => {
-                        kelasSelect.innerHTML += `<option value="${kelas}">${kelas}</option>`;
-                    });
-                }
+                getClassesByProgram(prog).forEach(kelas => {
+                    const opt = document.createElement('option');
+                    opt.value = kelas;
+                    opt.textContent = kelas;
+                    kelasSelect.appendChild(opt);
+                });
 
                 guruSelect.innerHTML = '<option value="" disabled selected>Pilih guru...</option>';
-                if (CONFIG.GURU_BY_PROGRAM[prog]) {
-                    CONFIG.GURU_BY_PROGRAM[prog].forEach(guru => {
-                        guruSelect.innerHTML += `<option value="${guru}">${guru}</option>`;
-                    });
-                }
+                getGuruByProgram(prog).forEach(guru => {
+                    const opt = document.createElement('option');
+                    opt.value = guru;
+                    opt.textContent = guru;
+                    guruSelect.appendChild(opt);
+                });
             });
 
             const jamSelect = document.getElementById('jam');

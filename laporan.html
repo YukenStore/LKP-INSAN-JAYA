@@ -15,8 +15,8 @@
     <!-- Library untuk Convert HTML ke JPG -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/dom-to-image/2.6.0/dom-to-image.min.js"></script>
 
-    <script src="js/config.js?v=5.0"></script>
-    <script src="js/common.js?v=5.0"></script>
+    <script src="js/config.js?v=5.2"></script>
+    <script src="js/common.js?v=5.2"></script>
     <script>
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('sw.js')
@@ -363,12 +363,18 @@
                 const data = await res.json();
                 allStudentsData = data;
 
-                // Populate Program Dropdown
-                const programs = [...new Set(data.map(d => d.program))].filter(Boolean).sort();
+                // Populate Program Dropdown (gabungkan dari config.js dan data siswa di database)
+                const programs = [...new Set([
+                    ...getConfiguredPrograms(),
+                    ...data.map(d => (d.program || '').toLowerCase().trim()).filter(Boolean)
+                ])].sort((a, b) => a.localeCompare(b, 'id', { sensitivity: 'base' }));
                 const progSel = document.getElementById('inpProgram');
                 progSel.innerHTML = '<option value="">Pilih Program...</option>';
                 programs.forEach(p => {
-                    progSel.innerHTML += `<option value="${p}">${formatTitleCase(p)}</option>`;
+                    const opt = document.createElement('option');
+                    opt.value = p;
+                    opt.textContent = formatProgramLabel(p);
+                    progSel.appendChild(opt);
                 });
 
                 progSel.disabled = false;
@@ -393,12 +399,28 @@
             siswaSel.disabled = true;
 
             if (selectedProgram) {
-                const gurus = [...new Set(allStudentsData.filter(d => d.program === selectedProgram).map(d => d.guru))].filter(Boolean).sort();
-                gurus.forEach(g => {
-                    guruSel.innerHTML += `<option value="${g}">${g}</option>`;
-                });
-                guruSel.disabled = false;
+                const dbGurus = allStudentsData
+                    .filter(d => (d.program || '').toLowerCase().trim() === selectedProgram)
+                    .map(d => d.guru)
+                    .filter(Boolean);
+                const gurus = [...new Set([
+                    ...getGuruByProgram(selectedProgram),
+                    ...dbGurus
+                ])].sort((a, b) => a.localeCompare(b, 'id', { sensitivity: 'base' }));
+
+                if (gurus.length === 0) {
+                    guruSel.innerHTML = '<option value="">Belum ada instruktur...</option>';
+                } else {
+                    gurus.forEach(g => {
+                        const opt = document.createElement('option');
+                        opt.value = g;
+                        opt.textContent = g;
+                        guruSel.appendChild(opt);
+                    });
+                    guruSel.disabled = false;
+                }
             }
+            renderInputBaris();
             updatePreview();
         }
 
@@ -415,11 +437,23 @@
             siswaSel.disabled = true;
 
             if (selectedProgram && selectedGuru) {
-                const siswas = [...new Set(allStudentsData.filter(d => d.program === selectedProgram && d.guru === selectedGuru).map(d => d.nama_siswa))].filter(Boolean).sort();
-                siswas.forEach(s => {
-                    siswaSel.innerHTML += `<option value="${s}">${formatTitleCase(s)}</option>`;
-                });
-                siswaSel.disabled = false;
+                const siswas = [...new Set(
+                    allStudentsData
+                        .filter(d => (d.program || '').toLowerCase().trim() === selectedProgram && d.guru === selectedGuru)
+                        .map(d => d.nama_siswa)
+                )].filter(Boolean).sort((a, b) => a.localeCompare(b, 'id', { sensitivity: 'base' }));
+
+                if (siswas.length === 0) {
+                    siswaSel.innerHTML = '<option value="">Belum ada siswa...</option>';
+                } else {
+                    siswas.forEach(s => {
+                        const opt = document.createElement('option');
+                        opt.value = s;
+                        opt.textContent = formatTitleCase(s);
+                        siswaSel.appendChild(opt);
+                    });
+                    siswaSel.disabled = false;
+                }
             }
             updatePreview();
         }
@@ -761,7 +795,7 @@
                     const data = JSON.parse(e.target.result);
                     if (data.program) {
                         const progSel = document.getElementById('inpProgram');
-                        progSel.value = data.program;
+                        progSel.value = data.program.toLowerCase().trim();
                         onProgramChange();
                     }
                     if (data.guru) {

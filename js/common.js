@@ -72,6 +72,61 @@ function formatNama(nama) {
         .map(word => word.split('-').map(part => part.charAt(0).toUpperCase() + part.slice(1)).join('-')).join(' ');
 }
 
+// Format Program Label (Title Case, contoh: "desain grafis" -> "Desain Grafis")
+function formatProgramLabel(prog) {
+    if (!prog) return '';
+    return prog.toLowerCase().replace(/\s+/g, ' ').trim().split(' ')
+        .map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+}
+
+// Ambil seluruh daftar program secara dinamis dari CONFIG (terurut alfabetis)
+function getConfiguredPrograms() {
+    const classKeys = Object.keys(CONFIG.CLASSES_BY_PROGRAM || {});
+    const guruKeys = Object.keys(CONFIG.GURU_BY_PROGRAM || {});
+    return [...new Set([...classKeys, ...guruKeys].map(p => p.toLowerCase().trim()).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, 'id', { sensitivity: 'base' }));
+}
+
+// Ambil daftar kelas untuk suatu program dari CONFIG (case-insensitive)
+function getClassesByProgram(prog) {
+    if (!prog) return [];
+    const target = prog.toLowerCase().trim();
+    const map = CONFIG.CLASSES_BY_PROGRAM || {};
+    const matchedKey = Object.keys(map).find(k => k.toLowerCase().trim() === target);
+    return matchedKey ? map[matchedKey] : [];
+}
+
+// Ambil daftar guru untuk suatu program dari CONFIG (case-insensitive)
+function getGuruByProgram(prog) {
+    if (!prog) return [];
+    const target = prog.toLowerCase().trim();
+    const map = CONFIG.GURU_BY_PROGRAM || {};
+    const matchedKey = Object.keys(map).find(k => k.toLowerCase().trim() === target);
+    return matchedKey ? map[matchedKey] : [];
+}
+
+// Isi dropdown <select> program secara dinamis dari CONFIG
+function populateProgramOptions(selectEl, placeholderText = 'Pilih program...', disablePlaceholder = true) {
+    if (!selectEl) return;
+    selectEl.innerHTML = '';
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = placeholderText;
+    if (disablePlaceholder) {
+        placeholder.disabled = true;
+        placeholder.selected = true;
+        placeholder.defaultSelected = true;
+    }
+    selectEl.appendChild(placeholder);
+
+    getConfiguredPrograms().forEach(prog => {
+        const option = document.createElement('option');
+        option.value = prog;
+        option.textContent = formatProgramLabel(prog);
+        selectEl.appendChild(option);
+    });
+}
+
 // Full app refresh and Service Worker unregistration
 async function refreshAplikasi() {
     const btn = document.querySelector('button[onclick="refreshAplikasi()"]');
