@@ -14,8 +14,8 @@
     <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
 
     <!-- Konfigurasi & Script Bersama -->
-    <script src="js/config.js?v=5.2"></script>
-    <script src="js/common.js?v=5.2"></script>
+    <script src="js/config.js?v=5.3"></script>
+    <script src="js/common.js?v=5.3"></script>
 
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Bricolage+Grotesque:wght@700&display=swap" rel="stylesheet">
 
@@ -113,7 +113,7 @@
                             </div>
                             
                             <div id="gps-status" class="w-full text-center p-4 bg-violet-50 rounded-xl mb-4 text-xs font-medium text-violet-800 flex flex-col gap-3 items-center border border-violet-100 shadow-inner">
-                                <span>📍 Sistem absensi membutuhkan verifikasi lokasi Anda.</span>
+                                <span>Sistem absensi membutuhkan verifikasi lokasi Anda‼️</span>
                                 <button onclick="checkGPS()" class="w-full py-2.5 bg-violet-600 hover:bg-violet-700 text-white rounded-lg font-bold transition-all flex items-center justify-center gap-2 shadow-sm">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
                                     Izinkan Lokasi & Absen
@@ -416,11 +416,25 @@
         const MAX_RADIUS_METERS = 50;
 
         // ================= DAFTAR NAMA KARYAWAN =================
-        // Mengambil daftar nama guru/karyawan dari js/config.js (termasuk karyawan non-guru)
-        const DAFTAR_NAMA_KARYAWAN = [...new Set([
-            ...Object.values(CONFIG.GURU_BY_PROGRAM || {}).reduce((acc, val) => acc.concat(val), []),
-            ...(CONFIG.KARYAWAN_NON_GURU || ["Natasya Wulandari"])
-        ])];
+        // Mengambil daftar nama guru/karyawan secara dinamis dari Master Config (D1 / config.js)
+        function populateKaryawanSelfSelect() {
+            const inpNamaKaryawan = document.getElementById('inpNamaKaryawan');
+            if (!inpNamaKaryawan) return;
+            const daftar = getDaftarNamaKaryawan();
+            const currentVal = inpNamaKaryawan.value || localStorage.getItem('lkp_karyawan_name_selected') || '';
+
+            inpNamaKaryawan.innerHTML = '<option value="" disabled selected>Pilih nama Anda...</option>';
+            daftar.forEach(nama => {
+                const opt = document.createElement('option');
+                opt.value = nama;
+                opt.textContent = nama;
+                inpNamaKaryawan.appendChild(opt);
+            });
+
+            if (currentVal && daftar.includes(currentVal)) {
+                inpNamaKaryawan.value = currentVal;
+            }
+        }
         // ========================================================
 
         // USER INFO
@@ -439,12 +453,9 @@
             // Setup Dropdown Nama Karyawan
             const inpNamaKaryawan = document.getElementById('inpNamaKaryawan');
             if (inpNamaKaryawan) {
-                inpNamaKaryawan.innerHTML = '<option value="" disabled selected>Pilih nama Anda...</option>' + 
-                    DAFTAR_NAMA_KARYAWAN.map(nama => `<option value="${nama}">${nama}</option>`).join('');
-                
-                const savedNama = localStorage.getItem('lkp_karyawan_name_selected');
-                if (savedNama && DAFTAR_NAMA_KARYAWAN.includes(savedNama)) {
-                    inpNamaKaryawan.value = savedNama;
+                populateKaryawanSelfSelect();
+                if (window.masterConfigReady) {
+                    window.masterConfigReady.then(() => populateKaryawanSelfSelect());
                 }
 
                 inpNamaKaryawan.addEventListener('change', (e) => {
@@ -1141,8 +1152,14 @@
 
         function openModalAdd() {
             const selectNama = document.getElementById('addNama');
-            selectNama.innerHTML = '<option value="" disabled selected>Pilih nama...</option>' + 
-                DAFTAR_NAMA_KARYAWAN.map(nama => `<option value="${nama}">${nama}</option>`).join('');
+            const daftar = getDaftarNamaKaryawan();
+            selectNama.innerHTML = '<option value="" disabled selected>Pilih nama...</option>';
+            daftar.forEach(nama => {
+                const opt = document.createElement('option');
+                opt.value = nama;
+                opt.textContent = nama;
+                selectNama.appendChild(opt);
+            });
                 
             document.getElementById('addStatus').value = 'Alpha';
             document.getElementById('addNote').value = 'Ditambahkan manual oleh pimpinan';

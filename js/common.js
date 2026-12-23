@@ -1,4 +1,137 @@
 
+// ================= MASTER CONFIG HYDRATION (CACHE + LIVE CLOUDFLARE D1) =================
+const MASTER_CONFIG_CACHE_KEY = 'lkp_master_config_cache';
+
+const DEFAULT_KNOWN_GURU_EMAIL_MAP = {
+    "Agun Ikhsan Ramadhan": "agunikhsan114@gmail.com",
+    "Usniatun Sudiarsih, SH": "usniatun25@gmail.com",
+    "Meli Gustiani": "gustianimeli970@gmail.com",
+    "Ildatun Nazila S.E": "ildanazila15@gmail.com",
+    "Tri Zahara, S.Pd": "tzaharasyaputri@gmail.com",
+    "Wasaluwa": "salwamansyur@gmail.com",
+    "Rifa Delvin Satria Vigo": "rifadelvinsatriavigo@gmail.com",
+    "Ayu Nurhasanah, S.Sos": "ayunurhasanah1707@gmail.com",
+    "Nova Damayanti": "novadamayanti850@gmail.com",
+    "Futria Tamasari S.Hum": "uthiuthi1130@gmail.com",
+    "M Raehan Aditio": "mraehanaditio11@gmail.com",
+    "Natasya Wulandari": "natasyaawulandarii2@gmail.com"
+};
+
+function buildDefaultMasterConfigFromStatic() {
+    const programs = Object.entries(CONFIG.CLASSES_BY_PROGRAM || {}).map(([nama_program, daftar_kelas], idx) => ({
+        id: idx + 1,
+        nama_program: nama_program.toLowerCase().trim(),
+        daftar_kelas: Array.isArray(daftar_kelas) ? [...daftar_kelas] : []
+    }));
+
+    const guruMap = new Map();
+    Object.entries(CONFIG.GURU_BY_PROGRAM || {}).forEach(([prog, gurus]) => {
+        const cleanProg = prog.toLowerCase().trim();
+        (gurus || []).forEach(nama => {
+            const cleanNama = (nama || '').trim();
+            if (!cleanNama) return;
+            if (!guruMap.has(cleanNama)) {
+                guruMap.set(cleanNama, {
+                    id: guruMap.size + 1,
+                    nama: cleanNama,
+                    email: DEFAULT_KNOWN_GURU_EMAIL_MAP[cleanNama] || '',
+                    programs: [],
+                    is_non_guru: 0
+                });
+            }
+            const entry = guruMap.get(cleanNama);
+            if (!entry.programs.includes(cleanProg)) {
+                entry.programs.push(cleanProg);
+            }
+        });
+    });
+
+    (CONFIG.KARYAWAN_NON_GURU || []).forEach(nama => {
+        const cleanNama = (nama || '').trim();
+        if (!cleanNama || guruMap.has(cleanNama)) return;
+        guruMap.set(cleanNama, {
+            id: guruMap.size + 1,
+            nama: cleanNama,
+            email: DEFAULT_KNOWN_GURU_EMAIL_MAP[cleanNama] || '',
+            programs: [],
+            is_non_guru: 1
+        });
+    });
+
+    return {
+        programs,
+        guru: Array.from(guruMap.values())
+    };
+}
+
+function applyMasterConfigToRuntime(payload) {
+    if (!payload || !Array.isArray(payload.programs) || !Array.isArray(payload.guru)) return;
+
+    const classesByProgram = {};
+    payload.programs.forEach(p => {
+        const key = (p.nama_program || '').toLowerCase().trim();
+        if (key) {
+            classesByProgram[key] = Array.isArray(p.daftar_kelas) ? [...p.daftar_kelas] : [];
+        }
+    });
+
+    const guruByProgram = {};
+    Object.keys(classesByProgram).forEach(k => { guruByProgram[k] = []; });
+
+    const karyawanNonGuru = [];
+    const collectedEmails = new Set([
+        ...(CONFIG.SUPER_ADMIN_EMAILS || []).map(e => e.toLowerCase().trim()),
+        ...(CONFIG.ADMIN_EMAILS || []).map(e => e.toLowerCase().trim())
+    ]);
+    let hasExplicitEmails = false;
+
+    payload.guru.forEach(g => {
+        const nama = (g.nama || '').trim();
+        const email = (g.email || '').toLowerCase().trim();
+        if (email) {
+            hasExplicitEmails = true;
+            collectedEmails.add(email);
+        }
+        if (!nama) return;
+
+        const progs = Array.isArray(g.programs) ? g.programs : [];
+        if (Number(g.is_non_guru) === 1 || progs.length === 0) {
+            if (!karyawanNonGuru.includes(nama)) karyawanNonGuru.push(nama);
+        } else {
+            progs.forEach(p => {
+                const pKey = (p || '').toLowerCase().trim();
+                if (!pKey) return;
+                if (!guruByProgram[pKey]) guruByProgram[pKey] = [];
+                if (!guruByProgram[pKey].includes(nama)) {
+                    guruByProgram[pKey].push(nama);
+                }
+            });
+        }
+    });
+
+    CONFIG.CLASSES_BY_PROGRAM = classesByProgram;
+    CONFIG.GURU_BY_PROGRAM = guruByProgram;
+    CONFIG.KARYAWAN_NON_GURU = karyawanNonGuru;
+    if (hasExplicitEmails) {
+        CONFIG.GURU_EMAILS = [...collectedEmails];
+    }
+
+    const activeEmail = (localStorage.getItem('lkp_user_email') || '').toLowerCase().trim();
+    if (payload.current_user_role && payload.cached_for_email === activeEmail) {
+        window.__lkpCurrentUserRole = payload.current_user_role;
+    }
+}
+
+// Hydrate synchronously from localStorage cache on initial script load (zero-flicker)
+try {
+    const rawCachedConfig = localStorage.getItem(MASTER_CONFIG_CACHE_KEY);
+    if (rawCachedConfig) {
+        applyMasterConfigToRuntime(JSON.parse(rawCachedConfig));
+    }
+} catch (e) {
+    console.warn('[CONFIG] Gagal membaca cache master config:', e);
+}
+
 // Check Authentication & Page Access on Script Load
 const currentPage = (window.location.pathname.split('/').pop() || 'index.html').replace('.html', '') + '.html';
 const isLoginPage = currentPage === 'index.html';
@@ -13,9 +146,11 @@ if (isLoginPage) {
         window.location.href = 'index.html';
     } else {
         // Protect pages based on Admin/Staff role
-        const adminOnlyPages = ['rekap-online.html', 'pendaftaran.html', 'rekap-keuangan.html'];
+        const adminOnlyPages = ['rekap-online.html', 'pendaftaran.html', 'rekap-keuangan.html', 'kelola-data.html'];
         const isPageAdminOnly = adminOnlyPages.includes(currentPage);
-        const isAdmin = CONFIG.ADMIN_EMAILS.includes(userEmail);
+        const cleanUserEmail = userEmail.toLowerCase().trim();
+        const isAdmin = (CONFIG.ADMIN_EMAILS || []).some(e => e.toLowerCase().trim() === cleanUserEmail) ||
+                        (CONFIG.SUPER_ADMIN_EMAILS || []).some(e => e.toLowerCase().trim() === cleanUserEmail);
         
         if (isPageAdminOnly && !isAdmin) {
             alert("⛔ Akses Ditolak: Halaman ini khusus Admin.");
@@ -26,18 +161,63 @@ if (isLoginPage) {
 
 // ================= GLOBAL HELPERS =================
 
-// Check Roles
+// Check Roles (Case-Insensitive & Dynamic Master Config Aware)
 function isSuperAdmin() {
-    return CONFIG.SUPER_ADMIN_EMAILS.includes(localStorage.getItem('lkp_user_email'));
-}
-
-function isGuruOrAdmin() {
-    return CONFIG.GURU_EMAILS.includes(localStorage.getItem('lkp_user_email'));
+    const email = (localStorage.getItem('lkp_user_email') || '').toLowerCase().trim();
+    return !!email && (CONFIG.SUPER_ADMIN_EMAILS || []).some(e => e.toLowerCase().trim() === email);
 }
 
 function isAdminStaff() {
-    return CONFIG.ADMIN_EMAILS.includes(localStorage.getItem('lkp_user_email'));
+    const email = (localStorage.getItem('lkp_user_email') || '').toLowerCase().trim();
+    return !!email && ((CONFIG.ADMIN_EMAILS || []).some(e => e.toLowerCase().trim() === email) || isSuperAdmin());
 }
+
+function isGuruOrAdmin() {
+    if (isAdminStaff() || isSuperAdmin()) return true;
+    if (window.__lkpCurrentUserRole) {
+        return window.__lkpCurrentUserRole === 'guru' ||
+               window.__lkpCurrentUserRole === 'admin' ||
+               window.__lkpCurrentUserRole === 'super_admin';
+    }
+    const email = (localStorage.getItem('lkp_user_email') || '').toLowerCase().trim();
+    return !!email && (CONFIG.GURU_EMAILS || []).some(e => e.toLowerCase().trim() === email);
+}
+
+// Sync Master Config live from Cloudflare D1 Backend
+async function syncMasterConfigFromServer() {
+    try {
+        const activeEmail = (localStorage.getItem('lkp_user_email') || '').toLowerCase().trim();
+        const res = await fetch(`${CONFIG.API_URL}/api/master-config?t=${Date.now()}`, {
+            headers: activeEmail ? { 'X-Admin-Email': activeEmail } : {}
+        });
+        if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        if (data && data.success && Array.isArray(data.programs) && Array.isArray(data.guru)) {
+            data.cached_for_email = activeEmail;
+            data.source = 'server';
+            localStorage.setItem(MASTER_CONFIG_CACHE_KEY, JSON.stringify(data));
+            applyMasterConfigToRuntime(data);
+            window.dispatchEvent(new CustomEvent('lkp:master-config-updated', { detail: data }));
+            return { synced: true, source: 'server', data };
+        }
+        throw new Error('Invalid master-config payload');
+    } catch (err) {
+        let fallbackData = null;
+        try {
+            const rawCached = localStorage.getItem(MASTER_CONFIG_CACHE_KEY);
+            if (rawCached) fallbackData = JSON.parse(rawCached);
+        } catch (_) {}
+        if (!fallbackData || !Array.isArray(fallbackData.programs)) {
+            fallbackData = buildDefaultMasterConfigFromStatic();
+        }
+        applyMasterConfigToRuntime(fallbackData);
+        return { synced: false, source: 'local', error: err.message, data: fallbackData };
+    }
+}
+
+window.masterConfigReady = syncMasterConfigFromServer();
 
 // Fetch helper with Authentication
 async function fetchWithAuth(url, options = {}) {
@@ -105,9 +285,18 @@ function getGuruByProgram(prog) {
     return matchedKey ? map[matchedKey] : [];
 }
 
+// Ambil seluruh daftar nama guru + karyawan non-guru secara dinamis
+function getDaftarNamaKaryawan() {
+    return [...new Set([
+        ...Object.values(CONFIG.GURU_BY_PROGRAM || {}).reduce((acc, val) => acc.concat(val), []),
+        ...(CONFIG.KARYAWAN_NON_GURU || [])
+    ])].filter(Boolean);
+}
+
 // Isi dropdown <select> program secara dinamis dari CONFIG
 function populateProgramOptions(selectEl, placeholderText = 'Pilih program...', disablePlaceholder = true) {
     if (!selectEl) return;
+    const prevValue = selectEl.value;
     selectEl.innerHTML = '';
     const placeholder = document.createElement('option');
     placeholder.value = '';
@@ -119,12 +308,17 @@ function populateProgramOptions(selectEl, placeholderText = 'Pilih program...', 
     }
     selectEl.appendChild(placeholder);
 
-    getConfiguredPrograms().forEach(prog => {
+    const programs = getConfiguredPrograms();
+    programs.forEach(prog => {
         const option = document.createElement('option');
         option.value = prog;
         option.textContent = formatProgramLabel(prog);
         selectEl.appendChild(option);
     });
+
+    if (prevValue && programs.includes(prevValue)) {
+        selectEl.value = prevValue;
+    }
 }
 
 // Full app refresh and Service Worker unregistration
@@ -201,7 +395,7 @@ function injectSidebar() {
     const picture = localStorage.getItem('lkp_user_picture');
     const profilePicSrc = picture || `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=c7d2fe&color=4f46e5`;
 
-    const isAdmin = CONFIG.ADMIN_EMAILS.includes(email);
+    const isAdmin = isAdminStaff();
 
     // Active state highlighting helper
     const getLinkClass = (pageName) => {
@@ -256,6 +450,13 @@ function injectSidebar() {
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
                     Rekap Keuangan
+                </a>
+                <a href="kelola-data.html" class="${getLinkClass('kelola-data.html')}">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                    Kelola Guru & Program
                 </a>
                 ` : ''}
                 
@@ -363,7 +564,16 @@ function injectSidebar() {
     // Logout handler
     document.getElementById('btnLogout')?.addEventListener('click', (e) => {
         if (confirm('Apakah Anda yakin ingin keluar dari sistem?')) {
+            const savedLocalConfig = localStorage.getItem(MASTER_CONFIG_CACHE_KEY);
             localStorage.clear();
+            if (savedLocalConfig) {
+                try {
+                    const parsed = JSON.parse(savedLocalConfig);
+                    if (parsed && parsed.source === 'local') {
+                        localStorage.setItem(MASTER_CONFIG_CACHE_KEY, savedLocalConfig);
+                    }
+                } catch (_) {}
+            }
             window.location.href = 'index.html';
         }
     });

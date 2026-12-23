@@ -11,8 +11,8 @@
 
     <script src="https://cdn.tailwindcss.com"></script>
 
-    <script src="js/config.js?v=5.2"></script>
-    <script src="js/common.js?v=5.2"></script>
+    <script src="js/config.js?v=5.3"></script>
+    <script src="js/common.js?v=5.3"></script>
     <script>
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('sw.js')
@@ -249,6 +249,14 @@
 
             const programSelect = document.getElementById('program');
             populateProgramOptions(programSelect, 'Pilih program...', true);
+            if (window.masterConfigReady) {
+                window.masterConfigReady.then(() => {
+                    populateProgramOptions(programSelect, 'Pilih program...', true);
+                    if (programSelect.value) {
+                        programSelect.dispatchEvent(new Event('change'));
+                    }
+                });
+            }
 
             programSelect.addEventListener('change', (e) => {
                 const prog = e.target.value;

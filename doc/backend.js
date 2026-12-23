@@ -1,5 +1,5 @@
 // ======================================================================
-// DAFTAR EMAIL (Disesuaikan dengan config.js di Frontend)
+// DAFTAR EMAIL ADMIN & DATA AWAL (SEED MASTER DATA KE CLOUDFLARE D1)
 // ======================================================================
 
 // Super Admin - Akses penuh
@@ -9,7 +9,7 @@ const SUPER_ADMIN_EMAILS = [
   'calonmaou@gmail.com'
 ];
 
-// Admin / Pimpinan - Bisa akses halaman admin (Rekap Keuangan, Pendaftaran, Rekap Online)
+// Admin / Pimpinan - Bisa akses halaman admin (Rekap Keuangan, Pendaftaran, Rekap Online, Kelola Guru & Program)
 const ADMIN_EMAILS = [
   'lpkinsanjaya@gmail.com',
   'yumenoboken@gmail.com',
@@ -18,27 +18,102 @@ const ADMIN_EMAILS = [
   'calonmaou@gmail.com'
 ];
 
-// Guru / Semua Staff - Bisa operasi dasar (tambah siswa, absensi, dll)
-const GURU_EMAILS = [
-  'lpkinsanjaya@gmail.com',
-  'yumenoboken@gmail.com',
-  'mlbb080106@gmail.com',
-  'tzaharasyaputri@gmail.com',
-  'usniatun25@gmail.com',
-  'ayunurhasanah1707@gmail.com',
-  'agunikhsan114@gmail.com',
-  'uthiuthi1130@gmail.com',
-  'elsasidamawarniut@gmail.com',
-  'zilisaje@gmail.com',
-  'calonmaou@gmail.com',
-  'novadamayanti850@gmail.com',
-  'salwamansyur@gmail.com',
-  'ildanazila15@gmail.com',
-  'gustianimeli970@gmail.com',
-  'natasyaawulandarii2@gmail.com',
-  'rifadelvinsatriavigo@gmail.com',
-  'mraehanaditio11@gmail.com',
+// Data awal Program & Kelas (otomatis di-seed sekali ke tabel D1 master_program saat pertama kali jalan)
+const DEFAULT_MASTER_PROGRAMS = [
+  { nama_program: "bimbel", daftar_kelas: ["Kelas 1", "Kelas 2", "Kelas 3", "Kelas 4", "Kelas 5", "Kelas 6", "Kelas 7", "Kelas 8", "Kelas 9"] },
+  { nama_program: "bahasa inggris", daftar_kelas: ["Beginner", "Intermediate", "Upper Intermediate", "Advanced"] },
+  { nama_program: "bahasa arab", daftar_kelas: ["Iqra + B Arab Dasar"] },
+  { nama_program: "komputer", daftar_kelas: ["SD", "SMP", "SMA"] },
+  { nama_program: "calistung", daftar_kelas: ["Baca + Tulis + Hitung"] },
+  { nama_program: "menggambar & mewarnai", daftar_kelas: ["Gambar + Warna"] },
+  { nama_program: "desain grafis", daftar_kelas: ["Kelas Dasar"] }
 ];
+
+// Data awal Guru & Email (otomatis di-seed sekali ke tabel D1 master_guru saat pertama kali jalan)
+const DEFAULT_MASTER_GURU = [
+  { nama: "Agun Ikhsan Ramadhan", email: "agunikhsan114@gmail.com", programs: ["bimbel", "bahasa arab"], is_non_guru: 0 },
+  { nama: "Usniatun Sudiarsih, SH", email: "usniatun25@gmail.com", programs: ["bimbel", "calistung"], is_non_guru: 0 },
+  { nama: "Meli Gustiani", email: "gustianimeli970@gmail.com", programs: ["bimbel"], is_non_guru: 0 },
+  { nama: "Ildatun Nazila S.E", email: "ildanazila15@gmail.com", programs: ["bimbel"], is_non_guru: 0 },
+  { nama: "Tri Zahara, S.Pd", email: "tzaharasyaputri@gmail.com", programs: ["bahasa inggris"], is_non_guru: 0 },
+  { nama: "Wasaluwa", email: "salwamansyur@gmail.com", programs: ["bahasa inggris"], is_non_guru: 0 },
+  { nama: "Rifa Delvin Satria Vigo", email: "rifadelvinsatriavigo@gmail.com", programs: ["bahasa inggris"], is_non_guru: 0 },
+  { nama: "Ayu Nurhasanah, S.Sos", email: "ayunurhasanah1707@gmail.com", programs: ["bahasa arab"], is_non_guru: 0 },
+  { nama: "Nova Damayanti", email: "novadamayanti850@gmail.com", programs: ["komputer"], is_non_guru: 0 },
+  { nama: "Futria Tamasari S.Hum", email: "uthiuthi1130@gmail.com", programs: ["menggambar & mewarnai"], is_non_guru: 0 },
+  { nama: "M Raehan Aditio", email: "mraehanaditio11@gmail.com", programs: ["desain grafis"], is_non_guru: 0 },
+  { nama: "Natasya Wulandari", email: "natasyaawulandarii2@gmail.com", programs: [], is_non_guru: 1 }
+];
+
+function isSuperAdminEmail(email) {
+  const clean = String(email || "").toLowerCase().trim();
+  return !!clean && SUPER_ADMIN_EMAILS.some(e => e.toLowerCase().trim() === clean);
+}
+
+function isAdminEmail(email) {
+  const clean = String(email || "").toLowerCase().trim();
+  return !!clean && (ADMIN_EMAILS.some(e => e.toLowerCase().trim() === clean) || isSuperAdminEmail(clean));
+}
+
+let masterTablesReady = false;
+
+async function ensureMasterTables(env, forceCheck = false) {
+  if (masterTablesReady && !forceCheck) return;
+
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS pengaturan_meta (
+      key TEXT PRIMARY KEY,
+      value TEXT
+    )
+  `).run();
+
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS master_program (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      nama_program TEXT UNIQUE NOT NULL,
+      daftar_kelas TEXT NOT NULL,
+      created_at DATETIME DEFAULT (datetime('now', '+7 hours'))
+    )
+  `).run();
+
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS master_guru (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      nama TEXT NOT NULL,
+      email TEXT NOT NULL,
+      programs TEXT NOT NULL,
+      is_non_guru INTEGER DEFAULT 0,
+      created_at DATETIME DEFAULT (datetime('now', '+7 hours'))
+    )
+  `).run();
+
+  const seeded = await env.DB.prepare(
+    "SELECT value FROM pengaturan_meta WHERE key = 'master_seeded_v1'"
+  ).first();
+
+  if (!seeded) {
+    for (const p of DEFAULT_MASTER_PROGRAMS) {
+      await env.DB.prepare(
+        "INSERT OR IGNORE INTO master_program (nama_program, daftar_kelas) VALUES (?, ?)"
+      ).bind(p.nama_program, JSON.stringify(p.daftar_kelas)).run();
+    }
+
+    const existingGuruCount = await env.DB.prepare("SELECT COUNT(*) as count FROM master_guru").first();
+    if (!existingGuruCount || Number(existingGuruCount.count) === 0) {
+      for (const g of DEFAULT_MASTER_GURU) {
+        await env.DB.prepare(
+          "INSERT INTO master_guru (nama, email, programs, is_non_guru) VALUES (?, ?, ?, ?)"
+        ).bind(g.nama, g.email.toLowerCase().trim(), JSON.stringify(g.programs), g.is_non_guru ? 1 : 0).run();
+      }
+    }
+
+    await env.DB.prepare(
+      "INSERT OR REPLACE INTO pengaturan_meta (key, value) VALUES ('master_seeded_v1', '1')"
+    ).run();
+  }
+
+  masterTablesReady = true;
+}
 
 export default {
   async fetch(request, env) {
@@ -56,7 +131,7 @@ export default {
     }
 
     // ==============================================================
-    // 🛡️ 2. GLOBAL SATPAM (HANYA CEK KTP KALAU MAU NGEDIT/NAMBAH)
+    // 🛡️ 2. GLOBAL SATPAM (CEK EMAIL KE ADMIN + DATABASE D1 MASTER_GURU)
     // ==============================================================
     // Kalau request-nya BUKAN GET (artinya POST, DELETE, PUT dll buat ngubah data)
     // KECUALI untuk pendaftaran, absensi siswa, absensi karyawan, dan upload foto (publik boleh submit)
@@ -69,15 +144,22 @@ export default {
     ];
 
     if (request.method !== "GET" && !publicPostEndpoints.includes(url.pathname)) {
-      // Tangkap KTP (Email) dari header request
-      const userEmail = request.headers.get("X-Admin-Email");
+      const userEmail = (request.headers.get("X-Admin-Email") || "").toLowerCase().trim();
 
-      // Kalau KTP ga ada, atau emailnya bukan guru/staff -> TENDANG DENGAN 403!
-      if (!userEmail || !GURU_EMAILS.includes(userEmail)) {
+      let isAuthorized = isAdminEmail(userEmail);
+      if (userEmail && !isAuthorized) {
+        await ensureMasterTables(env);
+        const guruRow = await env.DB.prepare(
+          "SELECT id FROM master_guru WHERE LOWER(TRIM(email)) = ? LIMIT 1"
+        ).bind(userEmail).first();
+        isAuthorized = !!guruRow;
+      }
+
+      if (!userEmail || !isAuthorized) {
         return new Response(JSON.stringify({
           success: false,
           error: "Akses Ditolak!",
-          message: "Lu cuma bisa liat data, tapi bukan admin buat ngedit!"
+          message: "Email Anda tidak terdaftar sebagai Admin atau Guru aktif!"
         }), {
           status: 403, // 403 Forbidden (Nggak Boleh Lewat)
           headers: { ...corsHeaders, "Content-Type": "application/json" }
@@ -446,6 +528,9 @@ export default {
 
         // Tambah kolom metode jika belum ada (untuk database yang sudah ada)
         try { await env.DB.prepare(`ALTER TABLE rekap_keuangan ADD COLUMN metode TEXT DEFAULT 'cash'`).run(); } catch(e) {}
+
+        // Siapkan & seed tabel Master Program dan Master Guru
+        await ensureMasterTables(env, true);
 
         return Response.json({ success: true, message: "Semua tabel berhasil disiapkan!" }, { headers: corsHeaders });
       }
@@ -981,10 +1066,268 @@ export default {
 
       // ✅ 38. DELETE REKAP KEUANGAN - HANYA ADMIN
       if (request.method === "POST" && url.pathname === "/api/rekap-keuangan/delete") {
+        const userEmail = request.headers.get("X-Admin-Email");
+        if (!isAdminEmail(userEmail)) {
+          return Response.json({ success: false, error: "Akses Ditolak! Khusus Admin." }, { status: 403, headers: corsHeaders });
+        }
         const { id } = await request.json();
         await env.DB.prepare(`DELETE FROM rekap_keuangan WHERE id = ?`).bind(id).run();
         return Response.json({ success: true }, { headers: corsHeaders });
       }
+
+      // ======================================================================
+      // FITUR KELOLA MASTER DATA (GURU, EMAIL, PROGRAM & KELAS - TANPA EDIT CONFIG.JS)
+      // ======================================================================
+
+      // ✅ 39. GET MASTER CONFIG (PROGRAM, KELAS, GURU & ROLE USER AKTIF)
+      if (request.method === "GET" && url.pathname === "/api/master-config") {
+        await ensureMasterTables(env);
+
+        const reqEmail = (request.headers.get("X-Admin-Email") || "").toLowerCase().trim();
+        const requesterIsSuperAdmin = isSuperAdminEmail(reqEmail);
+        const requesterIsAdmin = isAdminEmail(reqEmail);
+
+        const { results: progRows } = await env.DB.prepare(
+          "SELECT id, nama_program, daftar_kelas FROM master_program ORDER BY nama_program ASC"
+        ).all();
+
+        const { results: guruRows } = await env.DB.prepare(
+          "SELECT id, nama, email, programs, is_non_guru FROM master_guru ORDER BY id ASC"
+        ).all();
+
+        const programs = (progRows || []).map(r => {
+          let kelasArr = [];
+          try { kelasArr = JSON.parse(r.daftar_kelas || "[]"); } catch { kelasArr = []; }
+          return {
+            id: r.id,
+            nama_program: (r.nama_program || "").toLowerCase().trim(),
+            daftar_kelas: Array.isArray(kelasArr) ? kelasArr : []
+          };
+        });
+
+        let isRequesterGuru = false;
+        const guru = (guruRows || []).map(r => {
+          let progArr = [];
+          try { progArr = JSON.parse(r.programs || "[]"); } catch { progArr = []; }
+          const cleanGuruEmail = (r.email || "").toLowerCase().trim();
+          if (reqEmail && cleanGuruEmail === reqEmail) {
+            isRequesterGuru = true;
+          }
+          const item = {
+            id: r.id,
+            nama: r.nama,
+            programs: Array.isArray(progArr) ? progArr : [],
+            is_non_guru: Number(r.is_non_guru) === 1 ? 1 : 0
+          };
+          if (requesterIsAdmin) {
+            item.email = cleanGuruEmail;
+          }
+          return item;
+        });
+
+        let currentUserRole = "guest";
+        if (requesterIsSuperAdmin) currentUserRole = "super_admin";
+        else if (requesterIsAdmin) currentUserRole = "admin";
+        else if (isRequesterGuru) currentUserRole = "guru";
+
+        return Response.json({
+          success: true,
+          current_user_role: currentUserRole,
+          programs,
+          guru
+        }, { headers: corsHeaders });
+      }
+
+      // ✅ 40. POST MASTER PROGRAM (TAMBAH / EDIT PROGRAM & KELAS) - KHUSUS ADMIN
+      if (request.method === "POST" && url.pathname === "/api/master-program") {
+        const userEmail = request.headers.get("X-Admin-Email");
+        if (!isAdminEmail(userEmail)) {
+          return Response.json({ success: false, error: "Akses Ditolak! Hanya Admin yang dapat mengelola program." }, { status: 403, headers: corsHeaders });
+        }
+
+        await ensureMasterTables(env);
+        const data = await request.json();
+
+        const cleanProgram = String(data.nama_program || "").toLowerCase().trim().replace(/\s+/g, " ");
+        const cleanKelas = [...new Set(
+          (Array.isArray(data.daftar_kelas) ? data.daftar_kelas : [])
+            .map(k => String(k || "").trim().replace(/\s+/g, " "))
+            .filter(Boolean)
+        )];
+
+        if (!cleanProgram) {
+          return Response.json({ success: false, error: "Nama program wajib diisi!" }, { status: 400, headers: corsHeaders });
+        }
+        if (cleanKelas.length === 0) {
+          return Response.json({ success: false, error: "Minimal harus ada 1 kelas dalam program ini!" }, { status: 400, headers: corsHeaders });
+        }
+
+        if (data.id) {
+          const existing = await env.DB.prepare("SELECT * FROM master_program WHERE id = ?").bind(data.id).first();
+          if (!existing) {
+            return Response.json({ success: false, error: "Program tidak ditemukan!" }, { status: 404, headers: corsHeaders });
+          }
+
+          const duplicate = await env.DB.prepare(
+            "SELECT id FROM master_program WHERE LOWER(TRIM(nama_program)) = ? AND id != ?"
+          ).bind(cleanProgram, data.id).first();
+          if (duplicate) {
+            return Response.json({ success: false, error: "Nama program tersebut sudah digunakan!" }, { status: 400, headers: corsHeaders });
+          }
+
+          const oldProgram = (existing.nama_program || "").toLowerCase().trim();
+          await env.DB.prepare(
+            "UPDATE master_program SET nama_program = ?, daftar_kelas = ? WHERE id = ?"
+          ).bind(cleanProgram, JSON.stringify(cleanKelas), data.id).run();
+
+          // Cascade update jika nama program diubah
+          if (oldProgram && oldProgram !== cleanProgram) {
+            const { results: allGuru } = await env.DB.prepare("SELECT id, programs FROM master_guru").all();
+            for (const g of (allGuru || [])) {
+              let progs = [];
+              try { progs = JSON.parse(g.programs || "[]"); } catch { progs = []; }
+              if (progs.includes(oldProgram)) {
+                const updatedProgs = [...new Set(progs.map(p => p === oldProgram ? cleanProgram : p))];
+                await env.DB.prepare("UPDATE master_guru SET programs = ? WHERE id = ?")
+                  .bind(JSON.stringify(updatedProgs), g.id).run();
+              }
+            }
+            await env.DB.prepare("UPDATE absensi SET program = ? WHERE LOWER(TRIM(program)) = ?")
+              .bind(cleanProgram, oldProgram).run();
+            await env.DB.prepare("UPDATE kelas SET program = ? WHERE LOWER(TRIM(program)) = ?")
+              .bind(cleanProgram, oldProgram).run();
+          }
+
+          return Response.json({ success: true, message: "Program & kelas berhasil diperbarui!" }, { headers: corsHeaders });
+        } else {
+          const duplicate = await env.DB.prepare(
+            "SELECT id FROM master_program WHERE LOWER(TRIM(nama_program)) = ?"
+          ).bind(cleanProgram).first();
+          if (duplicate) {
+            return Response.json({ success: false, error: "Program tersebut sudah terdaftar!" }, { status: 400, headers: corsHeaders });
+          }
+
+          const info = await env.DB.prepare(
+            "INSERT INTO master_program (nama_program, daftar_kelas) VALUES (?, ?)"
+          ).bind(cleanProgram, JSON.stringify(cleanKelas)).run();
+
+          return Response.json({ success: true, id: info.lastRowId, message: "Program baru berhasil ditambahkan!" }, { headers: corsHeaders });
+        }
+      }
+
+      // ✅ 41. DELETE MASTER PROGRAM - KHUSUS ADMIN
+      if (request.method === "POST" && url.pathname === "/api/master-program/delete") {
+        const userEmail = request.headers.get("X-Admin-Email");
+        if (!isAdminEmail(userEmail)) {
+          return Response.json({ success: false, error: "Akses Ditolak! Hanya Admin yang dapat menghapus program." }, { status: 403, headers: corsHeaders });
+        }
+
+        await ensureMasterTables(env);
+        const { id } = await request.json();
+        const existing = await env.DB.prepare("SELECT * FROM master_program WHERE id = ?").bind(id).first();
+
+        if (existing) {
+          const targetProg = (existing.nama_program || "").toLowerCase().trim();
+          const { results: allGuru } = await env.DB.prepare("SELECT id, programs FROM master_guru").all();
+          for (const g of (allGuru || [])) {
+            let progs = [];
+            try { progs = JSON.parse(g.programs || "[]"); } catch { progs = []; }
+            if (progs.includes(targetProg)) {
+              const filteredProgs = progs.filter(p => p !== targetProg);
+              await env.DB.prepare("UPDATE master_guru SET programs = ? WHERE id = ?")
+                .bind(JSON.stringify(filteredProgs), g.id).run();
+            }
+          }
+          await env.DB.prepare("DELETE FROM master_program WHERE id = ?").bind(id).run();
+        }
+
+        return Response.json({ success: true, message: "Program berhasil dihapus!" }, { headers: corsHeaders });
+      }
+
+      // ✅ 42. POST MASTER GURU (TAMBAH / EDIT GURU + EMAIL + PROGRAM) - KHUSUS ADMIN
+      if (request.method === "POST" && url.pathname === "/api/master-guru") {
+        const userEmail = request.headers.get("X-Admin-Email");
+        if (!isAdminEmail(userEmail)) {
+          return Response.json({ success: false, error: "Akses Ditolak! Hanya Admin yang dapat mengelola data guru." }, { status: 403, headers: corsHeaders });
+        }
+
+        await ensureMasterTables(env);
+        const data = await request.json();
+
+        const cleanNama = String(data.nama || "").trim().replace(/\s+/g, " ");
+        const cleanEmail = String(data.email || "").toLowerCase().trim();
+        const isNonGuru = data.is_non_guru ? 1 : 0;
+        const cleanPrograms = isNonGuru ? [] : [...new Set(
+          (Array.isArray(data.programs) ? data.programs : [])
+            .map(p => String(p || "").toLowerCase().trim())
+            .filter(Boolean)
+        )];
+
+        if (!cleanNama) {
+          return Response.json({ success: false, error: "Nama lengkap guru/staf wajib diisi!" }, { status: 400, headers: corsHeaders });
+        }
+        if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+          return Response.json({ success: false, error: "Format email Google tidak valid!" }, { status: 400, headers: corsHeaders });
+        }
+        if (!isNonGuru && cleanPrograms.length === 0) {
+          return Response.json({ success: false, error: "Pilih minimal 1 program yang diajar (atau pilih peran Staf Non-Guru)!" }, { status: 400, headers: corsHeaders });
+        }
+
+        if (data.id) {
+          const existing = await env.DB.prepare("SELECT * FROM master_guru WHERE id = ?").bind(data.id).first();
+          if (!existing) {
+            return Response.json({ success: false, error: "Data guru tidak ditemukan!" }, { status: 404, headers: corsHeaders });
+          }
+
+          const duplicateEmail = await env.DB.prepare(
+            "SELECT id, nama FROM master_guru WHERE LOWER(TRIM(email)) = ? AND id != ?"
+          ).bind(cleanEmail, data.id).first();
+          if (duplicateEmail) {
+            return Response.json({ success: false, error: `Email tersebut sudah terdaftar atas nama ${duplicateEmail.nama}!` }, { status: 400, headers: corsHeaders });
+          }
+
+          const oldNama = (existing.nama || "").trim();
+          await env.DB.prepare(
+            "UPDATE master_guru SET nama = ?, email = ?, programs = ?, is_non_guru = ? WHERE id = ?"
+          ).bind(cleanNama, cleanEmail, JSON.stringify(cleanPrograms), isNonGuru, data.id).run();
+
+          // Cascade update nama guru di data siswa/kelas jika nama guru diperbaiki
+          if (oldNama && oldNama !== cleanNama) {
+            await env.DB.prepare("UPDATE absensi SET guru = ? WHERE guru = ?").bind(cleanNama, oldNama).run();
+            await env.DB.prepare("UPDATE kelas SET guru = ? WHERE guru = ?").bind(cleanNama, oldNama).run();
+          }
+
+          return Response.json({ success: true, message: "Data guru & email berhasil diperbarui!" }, { headers: corsHeaders });
+        } else {
+          const duplicateEmail = await env.DB.prepare(
+            "SELECT id, nama FROM master_guru WHERE LOWER(TRIM(email)) = ?"
+          ).bind(cleanEmail).first();
+          if (duplicateEmail) {
+            return Response.json({ success: false, error: `Email tersebut sudah terdaftar atas nama ${duplicateEmail.nama}!` }, { status: 400, headers: corsHeaders });
+          }
+
+          const info = await env.DB.prepare(
+            "INSERT INTO master_guru (nama, email, programs, is_non_guru) VALUES (?, ?, ?, ?)"
+          ).bind(cleanNama, cleanEmail, JSON.stringify(cleanPrograms), isNonGuru).run();
+
+          return Response.json({ success: true, id: info.lastRowId, message: "Guru baru & akses email berhasil ditambahkan!" }, { headers: corsHeaders });
+        }
+      }
+
+      // ✅ 43. DELETE MASTER GURU - KHUSUS ADMIN
+      if (request.method === "POST" && url.pathname === "/api/master-guru/delete") {
+        const userEmail = request.headers.get("X-Admin-Email");
+        if (!isAdminEmail(userEmail)) {
+          return Response.json({ success: false, error: "Akses Ditolak! Hanya Admin yang dapat menghapus data guru." }, { status: 403, headers: corsHeaders });
+        }
+
+        await ensureMasterTables(env);
+        const { id } = await request.json();
+        await env.DB.prepare("DELETE FROM master_guru WHERE id = ?").bind(id).run();
+        return Response.json({ success: true, message: "Data guru & akses email berhasil dihapus!" }, { headers: corsHeaders });
+      }
+
+      return Response.json({ success: false, error: "Endpoint tidak ditemukan" }, { status: 404, headers: corsHeaders });
 
     } catch (e) {
       // Return 400 (Bad Request) agar response text lebih mudah ditangkap oleh frontend jika 500 diblok

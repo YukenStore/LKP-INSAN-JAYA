@@ -11,8 +11,8 @@
 
     <script src="https://cdn.tailwindcss.com"></script>
 
-    <script src="js/config.js?v=5.2"></script>
-    <script src="js/common.js?v=5.2"></script>
+    <script src="js/config.js?v=5.3"></script>
+    <script src="js/common.js?v=5.3"></script>
     <script>
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('sw.js')
@@ -309,7 +309,10 @@
                 document.getElementById('desktopTbody').innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400">⏳ Mengambil data dari server...</td></tr>`;
                 document.getElementById('mobileList').innerHTML = `<div class="p-6 text-center text-slate-400 bg-white rounded-2xl border border-slate-200">⏳ Mengambil data...</div>`;
 
-                const res = await fetchWithAuth(`${API}/data`);
+                const [res] = await Promise.all([
+                    fetchWithAuth(`${API}/data`),
+                    window.masterConfigReady
+                ]);
                 const data = await res.json();
 
                 allData = data;
@@ -358,14 +361,14 @@
                         </span>
                     </td>
                     <td admin-only class="p-4 align-top text-center relative">
-                        <button onclick="toggleMenu(${s.id}, event)" class="w-8 h-8 rounded-lg hover:bg-slate-200 flex items-center justify-center mx-auto transition-colors">
+                        <button type="button" onclick="toggleMenu('desktop-${s.id}', event)" class="w-8 h-8 rounded-lg hover:bg-slate-200 flex items-center justify-center mx-auto transition-colors">
                             ⋮
                         </button>
-                        <div id="menu-${s.id}" class="hidden fixed bg-white border border-slate-200 rounded-xl shadow-xl z-[9999] min-w-[150px] overflow-hidden text-left">
-                            <button onclick="editSiswa(${s.id})" class="w-full text-left px-4 py-2.5 hover:bg-slate-50 text-slate-700 font-medium text-sm border-b border-slate-100">
+                        <div id="menu-desktop-${s.id}" class="hidden fixed bg-white border border-slate-200 rounded-xl shadow-xl z-[9999] min-w-[150px] overflow-hidden text-left">
+                            <button type="button" onclick="closeAllMenus(); editSiswa(${s.id})" class="w-full text-left px-4 py-2.5 hover:bg-slate-50 text-slate-700 font-medium text-sm border-b border-slate-100">
                                 ✏️ Edit
                             </button>
-                            <button onclick="hapus(${s.id})" class="w-full text-left px-4 py-2.5 hover:bg-red-50 text-red-600 font-medium text-sm">
+                            <button type="button" onclick="closeAllMenus(); hapus(${s.id})" class="w-full text-left px-4 py-2.5 hover:bg-red-50 text-red-600 font-medium text-sm">
                                 🗑️ Hapus
                             </button>
                         </div>
@@ -377,12 +380,19 @@
             cekAksesAdmin();
         }
 
+        function closeAllMenus() {
+            document.querySelectorAll('[id^="menu-"]').forEach(menu => menu.classList.add('hidden'));
+        }
+
         function toggleMenu(id, event) {
+            event.stopPropagation();
             document.querySelectorAll('[id^="menu-"]').forEach(menu => {
                 if (menu.id !== `menu-${id}`) menu.classList.add('hidden');
             });
 
             const menu = document.getElementById(`menu-${id}`);
+            if (!menu) return;
+
             const button = event.currentTarget;
             const rect = button.getBoundingClientRect();
 
@@ -390,22 +400,29 @@
 
             if (!menu.classList.contains('hidden')) {
                 const menuHeight = menu.offsetHeight;
+                const menuWidth = menu.offsetWidth || 130;
                 const spaceBelow = window.innerHeight - rect.bottom;
 
                 if (spaceBelow < (menuHeight + 20)) {
-                    menu.style.top = `${rect.top - menuHeight - 5}px`;
+                    menu.style.top = `${Math.max(8, rect.top - menuHeight - 5)}px`;
                 } else {
                     menu.style.top = `${rect.bottom + 5}px`;
                 }
-                menu.style.left = `${rect.left - 110}px`;
+
+                let left = rect.right - menuWidth;
+                if (left < 8) left = 8;
+                menu.style.left = `${left}px`;
             }
         }
 
         document.addEventListener('click', (e) => {
             if (!e.target.closest('[onclick^="toggleMenu"]') && !e.target.closest('[id^="menu-"]')) {
-                document.querySelectorAll('[id^="menu-"]').forEach(menu => menu.classList.add('hidden'));
+                closeAllMenus();
             }
         });
+
+        window.addEventListener('scroll', closeAllMenus, true);
+        window.addEventListener('resize', closeAllMenus);
 
         // Hapus duplikasi refreshAplikasi karena sudah ada di common.js
 
@@ -610,36 +627,39 @@
                 return;
             }
             container.innerHTML = data.map((s, i) => {
-                const inisial = s.nama_siswa ? s.nama_siswa.charAt(0).toUpperCase() : '?';
                 const namaFormat = formatNama(s.nama_siswa);
 
                 return `
                 <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-                    <div class="flex justify-between items-center cursor-pointer gap-2" onclick="toggleDetails('det-${i}', 'icon-${i}')">
-                        <div class="flex items-center gap-3 overflow-hidden">
-                            <div class="w-10 h-10 flex-shrink-0 bg-violet-100 text-violet-700 rounded-full flex items-center justify-center font-bold text-lg">
-                                ${inisial}
-                            </div>
-                            <div class="overflow-hidden">
-                                <span class="font-bold text-slate-800 block truncate">${namaFormat}</span>
-                                <span class="text-xs text-slate-500 font-medium block truncate">${s.kelas}</span>
+                    <div class="flex justify-between items-center gap-2">
+                        <div class="min-w-0 flex-1 cursor-pointer" onclick="toggleDetails('det-${i}', 'icon-${i}')">
+                            <span class="font-bold text-slate-800 block truncate">${namaFormat}</span>
+                            <span class="text-xs text-slate-500 font-medium block truncate">${s.kelas}</span>
+                        </div>
+                        <div class="flex items-center gap-1 flex-shrink-0">
+                            <button type="button" onclick="toggleDetails('det-${i}', 'icon-${i}')" class="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center transition-colors" aria-label="Detail siswa">
+                                <svg id="icon-${i}" class="w-5 h-5 text-slate-400 transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
+                            </button>
+                            <div admin-only class="relative flex-shrink-0">
+                                <button type="button" onclick="toggleMenu('mobile-${s.id}', event)" class="w-8 h-8 rounded-lg hover:bg-slate-200 flex items-center justify-center transition-colors text-slate-600 font-bold">
+                                    ⋮
+                                </button>
+                                <div id="menu-mobile-${s.id}" class="hidden fixed bg-white border border-slate-200 rounded-xl shadow-xl z-[9999] min-w-[130px] overflow-hidden text-left">
+                                    <button type="button" onclick="closeAllMenus(); editSiswa(${s.id})" class="w-full text-left px-4 py-2.5 hover:bg-slate-50 text-slate-700 font-medium text-[11px] border-b border-slate-100">
+                                        ✏️ Edit
+                                    </button>
+                                    <button type="button" onclick="closeAllMenus(); hapus(${s.id})" class="w-full text-left px-4 py-2.5 hover:bg-red-50 text-red-600 font-medium text-[11px]">
+                                        🗑️ Hapus
+                                    </button>
+                                </div>
                             </div>
                         </div>
-                        <svg id="icon-${i}" class="w-5 h-5 text-slate-400 flex-shrink-0 transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
                     </div>
                     <div id="det-${i}" class="details-content">
                         <div class="grid grid-cols-2 gap-4">
                             <div class="bg-slate-50 p-2 rounded-lg"><p class="text-[10px] font-bold text-slate-400 uppercase mb-0.5">Program</p><p class="text-sm font-bold text-slate-700 capitalize">${s.program}</p></div>
                             <div class="bg-slate-50 p-2 rounded-lg"><p class="text-[10px] font-bold text-slate-400 uppercase mb-0.5">Guru</p><p class="text-sm font-bold text-slate-700">${s.guru}</p></div>
                             <div class="col-span-2 bg-amber-50 border border-amber-100 p-2 rounded-lg"><p class="text-[10px] font-bold text-amber-500 uppercase mb-0.5">Jadwal</p><p class="text-sm font-bold text-amber-700 leading-relaxed">${formatJadwalDisplay(s.jadwal)}</p></div>
-                            <div admin-only class="col-span-2 mt-1 flex gap-2">
-                                <button onclick="editSiswa(${s.id})" class="flex-1 flex justify-center items-center gap-2 text-slate-700 font-bold text-sm bg-slate-100 hover:bg-slate-200 py-2.5 rounded-xl transition-colors">
-                                    ✏️ Edit
-                                </button>
-                                <button onclick="hapus(${s.id})" class="flex-1 flex justify-center items-center gap-2 text-red-600 font-bold text-sm bg-red-50 hover:bg-red-100 py-2.5 rounded-xl transition-colors">
-                                    🗑️ Hapus
-                                </button>
-                            </div>
                         </div>
                     </div>
                 </div>
@@ -650,6 +670,7 @@
         }
 
         function toggleDetails(id, iconId) {
+            closeAllMenus();
             document.getElementById(id).classList.toggle('open');
             document.getElementById(iconId).classList.toggle('rotate-180');
         }
@@ -791,6 +812,14 @@
             const progEl = document.getElementById('editProgram');
             if (progEl) {
                 populateProgramOptions(progEl, 'Pilih program...', true);
+                if (window.masterConfigReady) {
+                    window.masterConfigReady.then(() => {
+                        const modalEdit = document.getElementById('modalEdit');
+                        if (!modalEdit || modalEdit.classList.contains('hidden')) {
+                            populateProgramOptions(progEl, 'Pilih program...', true);
+                        }
+                    });
+                }
                 progEl.addEventListener('change', (e) => {
                     populateKelasGuru(e.target.value, document.getElementById('editKelas'), document.getElementById('editGuru'));
                 });

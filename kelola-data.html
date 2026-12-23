@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kelola Guru & Program - LKP Insan Jaya</title>
+
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#7c3aed">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <script src="js/config.js?v=5.3"></script>
+    <script src="js/common.js?v=5.3"></script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js')
+                .then((reg) => reg.update())
+                .catch((err) => console.log('Service Worker Failed', err));
+        }
+    </script>
+
+    <link
+        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Bricolage+Grotesque:wght@700&display=swap"
+        rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        .font-bricolage {
+            font-family: 'Bricolage Grotesque', sans-serif;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+
+<body class="bg-slate-50 text-slate-800 antialiased overflow-hidden flex h-[100dvh] relative">
+
+    <div id="sidebar-placeholder"></div>
+
+    <main class="flex-1 flex flex-col h-full overflow-hidden relative">
+        <header
+            class="md:hidden h-16 bg-white border-b border-slate-200 flex items-center justify-between px-4 z-10 flex-shrink-0">
+            <div class="flex items-center gap-2">
+                <div class="w-9 h-9 rounded-xl bg-white flex items-center justify-center overflow-hidden border">
+                    <img src="image/Logo Insan Jaya.png" class="w-full h-full object-contain" alt="Logo">
+                </div>
+                <div class="flex items-center gap-1">
+                    <span class="font-bricolage font-bold text-base text-slate-900">LKP</span>
+                    <span class="font-bricolage font-bold text-base text-violet-600">INSAN JAYA</span>
+                </div>
+            </div>
+            <button id="mobileMenuBtn"
+                class="p-2 text-slate-600 hover:text-violet-600 hover:bg-slate-50 rounded-lg transition-colors">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+            </button>
+        </header>
+
+        <div class="flex-1 overflow-y-auto p-4 pb-20 md:p-8 md:pb-10 custom-scrollbar">
+            <div class="max-w-6xl mx-auto">
+
+                <!-- Header -->
+                <div class="mb-6">
+                        <h1 class="font-bricolage text-2xl md:text-3xl font-bold text-slate-900 tracking-tight">
+                            Kelola Guru & Program
+                        </h1>
+                        <p class="text-sm text-slate-500 mt-1">
+                            Tambah atau ubah data guru beserta email login, program les, dan kelas.
+                        </p>
+                </div>
+
+                <!-- Banner Peringatan jika backend.js belum di-deploy -->
+                <div id="localFallbackBanner"
+                    class="hidden mb-6 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs md:text-sm leading-relaxed">
+                    <div class="flex items-start gap-3">
+                        <span class="text-lg leading-none mt-0.5">⚠️</span>
+                        <div>
+                            <p class="font-bold text-amber-900 mb-1">Backend Cloudflare perlu di-update 1x ke versi terbaru</p>
+                            <p class="text-amber-800/90 text-xs">
+                                Endpoint <code class="bg-amber-100 px-1.5 py-0.5 rounded font-mono">/api/master-config</code> belum aktif di Cloudflare Workers Anda. Perubahan saat ini disimpan di browser ini terlebih dahulu. Setelah kode <code class="bg-amber-100 px-1.5 py-0.5 rounded font-mono">doc/backend.js</code> terbaru di-deploy ke Cloudflare, seluruh perubahan Guru, Email, Program & Kelas akan tersimpan permanen di database D1 dan langsung aktif di semua perangkat tanpa perlu deploy ulang lagi.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Toast Alert -->
+                <div id="toastAlert"
+                    class="hidden mb-6 p-4 rounded-2xl text-sm font-bold flex items-center justify-between gap-3 transition-all">
+                </div>
+
+                <!-- Summary Stats -->
+                <div class="grid grid-cols-3 gap-3 md:gap-4 mb-6">
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                        <p class="text-[11px] md:text-xs font-bold text-slate-500">Guru & Staf</p>
+                        <p id="statTotalGuru" class="text-2xl font-bricolage font-bold text-violet-600 mt-1">0</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                        <p class="text-[11px] md:text-xs font-bold text-slate-500">Program Aktif</p>
+                        <p id="statTotalProgram" class="text-2xl font-bricolage font-bold text-violet-600 mt-1">0</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                        <p class="text-[11px] md:text-xs font-bold text-slate-500">Total Kelas</p>
+                        <p id="statTotalKelas" class="text-2xl font-bricolage font-bold text-violet-600 mt-1">0</p>
+                    </div>
+                </div>
+
+                <!-- Tab Navigation -->
+                <div class="flex bg-slate-200/70 p-1.5 rounded-2xl mb-6 max-w-md">
+                    <button id="btnTabGuru" onclick="switchActiveTab('guru')"
+                        class="flex-1 py-2.5 px-4 rounded-xl text-xs md:text-sm font-bold transition-all bg-white text-violet-700 shadow-sm">
+                        Guru & Email
+                    </button>
+                    <button id="btnTabProgram" onclick="switchActiveTab('program')"
+                        class="flex-1 py-2.5 px-4 rounded-xl text-xs md:text-sm font-bold transition-all text-slate-600 hover:text-slate-900">
+                        Program & Kelas
+                    </button>
+                </div>
+
+                <!-- ==================== SECTION 1: GURU & EMAIL ==================== -->
+                <section id="sectionGuru">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                        <div class="relative flex-1 max-w-md">
+                            <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none"
+                                stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                            <input id="searchGuru" type="text" placeholder="Cari nama guru, email, atau program..."
+                                oninput="renderGuruSection()"
+                                class="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-violet-500">
+                        </div>
+                        <button onclick="openModalGuru()"
+                            class="flex items-center justify-center gap-2 bg-violet-600 hover:bg-violet-700 text-white px-5 py-2.5 rounded-xl font-bold text-sm shadow-lg shadow-violet-200 transition-all active:scale-95">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M12 4v16m8-8H4" />
+                            </svg>
+                            Tambah Guru & Email
+                        </button>
+                    </div>
+
+                    <!-- Desktop Table Guru -->
+                    <div class="hidden md:block bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+                        <table class="w-full text-left border-collapse">
+                            <thead class="bg-slate-50 border-b border-slate-200">
+                                <tr class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                                    <th class="p-4">Nama Guru / Staf</th>
+                                    <th class="p-4">Email Google (Akses Login)</th>
+                                    <th class="p-4">Program yang Diajar</th>
+                                    <th class="p-4 text-center w-20">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="guruDesktopTbody" class="text-sm divide-y divide-slate-100">
+                                <tr>
+                                    <td colspan="4" class="p-8 text-center text-slate-400">Memuat data guru...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Mobile Cards Guru -->
+                    <div id="guruMobileList" class="md:hidden space-y-3"></div>
+                </section>
+
+                <!-- ==================== SECTION 2: PROGRAM & KELAS ==================== -->
+                <section id="sectionProgram" class="hidden">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                        <div class="relative flex-1 max-w-md">
+                            <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none"
+                                stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                            <input id="searchProgram" type="text" placeholder="Cari program atau nama kelas..."
+                                oninput="renderProgramSection()"
+                                class="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-violet-500">
+                        </div>
+                        <button onclick="openModalProgram()"
+                            class="flex items-center justify-center gap-2 bg-violet-600 hover:bg-violet-700 text-white px-5 py-2.5 rounded-xl font-bold text-sm shadow-lg shadow-violet-200 transition-all active:scale-95">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M12 4v16m8-8H4" />
+                            </svg>
+                            Tambah Program & Kelas
+                        </button>
+                    </div>
+
+                    <div id="programGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="col-span-full p-8 text-center text-slate-400 bg-white rounded-2xl border border-slate-200">
+                            Memuat data program...
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- ==================== MODAL TAMBAH / EDIT GURU & EMAIL ==================== -->
+    <div id="modalGuru"
+        class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[9990] flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl w-full max-w-lg max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="flex justify-between items-center p-6 border-b border-slate-100 flex-shrink-0">
+                <div>
+                    <h2 id="modalGuruTitle" class="font-bricolage text-xl font-bold text-slate-900">Tambah Guru & Email</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Nama guru, email akses login, dan program dalam satu paket.</p>
+                </div>
+                <button onclick="closeModalGuru()"
+                    class="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-5 overflow-y-auto custom-scrollbar flex-1">
+                <input type="hidden" id="guruFormId">
+
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-widest mb-2">
+                        Nama Lengkap Guru / Staf
+                    </label>
+                    <input type="text" id="guruFormNama" placeholder="Contoh: Budi Santoso, S.Pd"
+                        class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-violet-500 focus:bg-white transition-all">
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-widest mb-2">
+                        Email Google (Untuk Login Aplikasi)
+                    </label>
+                    <input type="email" id="guruFormEmail" placeholder="Contoh: budisantoso@gmail.com"
+                        class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono outline-none focus:ring-2 focus:ring-violet-500 focus:bg-white transition-all">
+                    <p class="text-[11px] text-slate-400 mt-1.5">
+                        Email ini otomatis diizinkan mengakses sistem sebagai Guru/Staf saat login Google.
+                    </p>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-widest mb-2">
+                        Peran di LKP Insan Jaya
+                    </label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="guruFormTipe" value="guru" class="peer sr-only" checked
+                                onchange="toggleGuruProgramPicker()">
+                            <div
+                                class="text-center px-3 py-2.5 rounded-xl border-2 border-slate-200 peer-checked:border-violet-600 peer-checked:bg-violet-50 text-xs font-bold text-slate-600 peer-checked:text-violet-700 transition-all">
+                                Guru Pengajar
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="guruFormTipe" value="non_guru" class="peer sr-only"
+                                onchange="toggleGuruProgramPicker()">
+                            <div
+                                class="text-center px-3 py-2.5 rounded-xl border-2 border-slate-200 peer-checked:border-amber-500 peer-checked:bg-amber-50 text-xs font-bold text-slate-600 peer-checked:text-amber-700 transition-all">
+                                Staf Non-Guru
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <div id="guruProgramPickerSection">
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-widest">
+                            Program yang Diajar
+                        </label>
+                        <button type="button" onclick="openModalProgramFromGuru()"
+                            class="text-xs font-bold text-violet-600 hover:text-violet-800 hover:underline">
+                            + Buat Program Baru
+                        </button>
+                    </div>
+                    <div id="guruProgramCheckboxList"
+                        class="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-slate-50 p-3 rounded-2xl border border-slate-200">
+                        <!-- Checkboxes rendered via JS -->
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1.5">
+                        Bisa mencentang lebih dari 1 program jika guru mengajar beberapa program.
+                    </p>
+                </div>
+
+                <div id="nonGuruHintSection"
+                    class="hidden p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-800 leading-relaxed">
+                    Staf Non-Guru akan muncul di daftar nama <b>Absensi Karyawan</b> dan mendapat akses login email, namun tidak ditampilkan di pilihan guru pengajar siswa.
+                </div>
+            </div>
+
+            <div class="p-5 border-t border-slate-100 bg-slate-50 flex justify-end gap-3 flex-shrink-0">
+                <button type="button" onclick="closeModalGuru()"
+                    class="px-5 py-2.5 rounded-xl bg-white border border-slate-200 font-bold text-sm text-slate-600 hover:bg-slate-100 transition-colors">
+                    Batal
+                </button>
+                <button type="button" id="btnSaveGuru" onclick="submitGuruForm()"
+                    class="px-6 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 font-bold text-sm text-white shadow-lg shadow-violet-200 transition-all active:scale-95">
+                    Simpan Guru
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL TAMBAH / EDIT PROGRAM & KELAS ==================== -->
+    <div id="modalProgram"
+        class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[9995] flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl w-full max-w-lg max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="flex justify-between items-center p-6 border-b border-slate-100 flex-shrink-0">
+                <div>
+                    <h2 id="modalProgramTitle" class="font-bricolage text-xl font-bold text-slate-900">Tambah Program & Kelas</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Atur nama program kursus beserta daftar tingkatan/kelasnya.</p>
+                </div>
+                <button onclick="closeModalProgram()"
+                    class="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-5 overflow-y-auto custom-scrollbar flex-1">
+                <input type="hidden" id="programFormId">
+
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-widest mb-2">
+                        Nama Program
+                    </label>
+                    <input type="text" id="programFormNama" placeholder="Contoh: Robotik, Desain Grafis, Bahasa Jepang"
+                        class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-violet-500 focus:bg-white transition-all">
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-widest mb-2">
+                        Daftar Kelas dalam Program Ini
+                    </label>
+                    <div class="flex gap-2">
+                        <input type="text" id="kelasChipInput"
+                            placeholder="Ketik kelas (misal: Kelas Dasar, Lanjutan)..."
+                            onkeydown="handleKelasInputKeydown(event)"
+                            class="flex-1 px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-violet-500 focus:bg-white transition-all">
+                        <button type="button" onclick="addKelasChipFromInput()"
+                            class="px-4 py-2.5 bg-violet-100 hover:bg-violet-200 text-violet-700 font-bold text-xs rounded-xl transition-colors whitespace-nowrap">
+                            + Tambah
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1.5">
+                        Tekan <b>Enter</b> atau pisahkan dengan <b>koma (,)</b> untuk menambah beberapa kelas sekaligus.
+                    </p>
+
+                    <div id="kelasChipsContainer"
+                        class="mt-3 min-h-[60px] p-3 bg-slate-50 border border-slate-200 rounded-2xl flex flex-wrap gap-2 items-center">
+                        <!-- Kelas chips rendered via JS -->
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-5 border-t border-slate-100 bg-slate-50 flex justify-end gap-3 flex-shrink-0">
+                <button type="button" onclick="closeModalProgram()"
+                    class="px-5 py-2.5 rounded-xl bg-white border border-slate-200 font-bold text-sm text-slate-600 hover:bg-slate-100 transition-colors">
+                    Batal
+                </button>
+                <button type="button" id="btnSaveProgram" onclick="submitProgramForm()"
+                    class="px-6 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 font-bold text-sm text-white shadow-lg shadow-violet-200 transition-all active:scale-95">
+                    Simpan Program
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API = CONFIG.API_URL + '/api';
+
+        let programList = [];
+        let guruList = [];
+        let isServerBackendSynced = false;
+        let activeKelasChips = [];
+        let returnToGuruModalWithProgram = false;
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function showToast(message, isError = false) {
+            const el = document.getElementById('toastAlert');
+            el.className = `mb-6 p-4 rounded-2xl text-xs md:text-sm font-bold flex items-center justify-between gap-3 border ${
+                isError
+                    ? 'bg-red-50 text-red-700 border-red-200'
+                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+            }`;
+            el.innerHTML = `
+                <span>${isError ? '⛔ ' : '✅ '}${escapeHtml(message)}</span>
+                <button onclick="document.getElementById('toastAlert').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 px-2">✕</button>
+            `;
+            el.classList.remove('hidden');
+            clearTimeout(window.__toastTimer);
+            window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 5000);
+        }
+
+        function updateSyncBadge(synced) {
+            const banner = document.getElementById('localFallbackBanner');
+            isServerBackendSynced = synced;
+            if (banner) {
+                banner.classList.toggle('hidden', synced);
+            }
+        }
+
+        function persistLocalFallbackState() {
+            const payload = {
+                success: true,
+                source: 'local',
+                cached_for_email: (localStorage.getItem('lkp_user_email') || '').toLowerCase().trim(),
+                current_user_role: isSuperAdmin() ? 'super_admin' : 'admin',
+                programs: programList,
+                guru: guruList
+            };
+            localStorage.setItem(MASTER_CONFIG_CACHE_KEY, JSON.stringify(payload));
+            applyMasterConfigToRuntime(payload);
+        }
+
+        async function loadMasterData() {
+            const result = await syncMasterConfigFromServer();
+            updateSyncBadge(result.synced);
+
+            const data = result.data || buildDefaultMasterConfigFromStatic();
+            programList = (data.programs || []).map((p, i) => ({
+                id: p.id || (i + 1),
+                nama_program: (p.nama_program || '').toLowerCase().trim(),
+                daftar_kelas: Array.isArray(p.daftar_kelas) ? [...p.daftar_kelas] : []
+            })).sort((a, b) => a.nama_program.localeCompare(b.nama_program, 'id', { sensitivity: 'base' }));
+
+            guruList = (data.guru || []).map((g, i) => ({
+                id: g.id || (i + 1),
+                nama: (g.nama || '').trim(),
+                email: (g.email || DEFAULT_KNOWN_GURU_EMAIL_MAP[(g.nama || '').trim()] || '').toLowerCase().trim(),
+                programs: Array.isArray(g.programs) ? [...g.programs] : [],
+                is_non_guru: Number(g.is_non_guru) === 1 ? 1 : 0
+            }));
+
+            renderStats();
+            renderGuruSection();
+            renderProgramSection();
+        }
+
+        function renderStats() {
+            document.getElementById('statTotalGuru').textContent = guruList.length;
+            document.getElementById('statTotalProgram').textContent = programList.length;
+            const totalKelas = programList.reduce((acc, p) => acc + (p.daftar_kelas ? p.daftar_kelas.length : 0), 0);
+            document.getElementById('statTotalKelas').textContent = totalKelas;
+        }
+
+        function switchActiveTab(tab) {
+            closeAllMenus();
+            const isGuru = tab === 'guru';
+            document.getElementById('sectionGuru').classList.toggle('hidden', !isGuru);
+            document.getElementById('sectionProgram').classList.toggle('hidden', isGuru);
+
+            document.getElementById('btnTabGuru').className = isGuru
+                ? 'flex-1 py-2.5 px-4 rounded-xl text-xs md:text-sm font-bold transition-all bg-white text-violet-700 shadow-sm'
+                : 'flex-1 py-2.5 px-4 rounded-xl text-xs md:text-sm font-bold transition-all text-slate-600 hover:text-slate-900';
+
+            document.getElementById('btnTabProgram').className = !isGuru
+                ? 'flex-1 py-2.5 px-4 rounded-xl text-xs md:text-sm font-bold transition-all bg-white text-violet-700 shadow-sm'
+                : 'flex-1 py-2.5 px-4 rounded-xl text-xs md:text-sm font-bold transition-all text-slate-600 hover:text-slate-900';
+        }
+
+        // ==================== RENDER GURU & EMAIL ====================
+        function renderProgramBadgesForGuru(g) {
+            if (Number(g.is_non_guru) === 1) {
+                return '<span class="inline-block px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold">Staf Non-Guru</span>';
+            }
+            if (!g.programs || g.programs.length === 0) {
+                return '<span class="inline-block px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500 text-xs font-semibold">Belum pilih program</span>';
+            }
+            return g.programs.map(p => `
+                <span class="inline-block px-2.5 py-1 rounded-lg bg-violet-50 text-violet-700 border border-violet-100 text-xs font-bold">
+                    ${escapeHtml(formatProgramLabel(p))}
+                </span>
+            `).join(' ');
+        }
+
+        function renderGuruSection() {
+            const q = (document.getElementById('searchGuru')?.value || '').toLowerCase().trim();
+            const filtered = guruList.filter(g => {
+                const matchNama = g.nama.toLowerCase().includes(q);
+                const matchEmail = (g.email || '').toLowerCase().includes(q);
+                const matchProg = (g.programs || []).some(p => p.toLowerCase().includes(q));
+                const matchNonGuru = Number(g.is_non_guru) === 1 && 'staf non-guru karyawan'.includes(q);
+                return !q || matchNama || matchEmail || matchProg || matchNonGuru;
+            });
+
+            const tbody = document.getElementById('guruDesktopTbody');
+            const mobile = document.getElementById('guruMobileList');
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="p-8 text-center text-slate-400">Tidak ada data guru/staf yang cocok.</td></tr>`;
+                mobile.innerHTML = `<div class="p-8 text-center text-slate-400 bg-white rounded-2xl border border-slate-200">Tidak ada data guru/staf yang cocok.</div>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(g => {
+                const initial = g.nama ? g.nama.charAt(0).toUpperCase() : '?';
+                return `
+                    <tr class="hover:bg-slate-50/80 transition-colors">
+                        <td class="p-4 align-middle">
+                            <div class="flex items-center gap-3">
+                                <span class="font-bold text-slate-800">${escapeHtml(g.nama)}</span>
+                            </div>
+                        </td>
+                        <td class="p-4 align-middle">
+                            ${g.email
+                                ? `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-100 text-slate-700 font-mono text-xs font-semibold">${escapeHtml(g.email)}</span>`
+                                : `<span class="text-xs text-red-500 font-semibold">Belum diisi</span>`
+                            }
+                        </td>
+                        <td class="p-4 align-middle">
+                            <div class="flex flex-wrap gap-1.5">
+                                ${renderProgramBadgesForGuru(g)}
+                            </div>
+                        </td>
+                        <td class="p-4 align-middle text-center relative">
+                            <button type="button" onclick="toggleMenu('guru-desktop-${g.id}', event)" class="w-8 h-8 rounded-lg hover:bg-slate-200 flex items-center justify-center mx-auto transition-colors text-slate-600 font-bold">
+                                ⋮
+                            </button>
+                            <div id="menu-guru-desktop-${g.id}" class="hidden fixed bg-white border border-slate-200 rounded-xl shadow-xl z-[9999] min-w-[130px] overflow-hidden text-left">
+                                <button type="button" onclick="closeAllMenus(); openModalGuru(${g.id})" class="w-full text-left px-4 py-2.5 hover:bg-slate-50 text-slate-700 font-medium text-[11px] border-b border-slate-100">
+                                    ✏️ Edit
+                                </button>
+                                <button type="button" onclick="closeAllMenus(); hapusGuru(${g.id})" class="w-full text-left px-4 py-2.5 hover:bg-red-50 text-red-600 font-medium text-[11px]">
+                                    🗑️ Hapus
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            mobile.innerHTML = filtered.map(g => {
+                const initial = g.nama ? g.nama.charAt(0).toUpperCase() : '?';
+                return `
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0 flex-1">
+                                <p class="font-bold text-slate-800 truncate">${escapeHtml(g.nama)}</p>
+                                <p class="text-xs font-mono text-slate-500 truncate">${escapeHtml(g.email || 'Email belum diisi')}</p>
+                            </div>
+                            <div class="relative flex-shrink-0">
+                                <button type="button" onclick="toggleMenu('guru-mobile-${g.id}', event)" class="w-8 h-8 rounded-lg hover:bg-slate-200 flex items-center justify-center transition-colors text-slate-600 font-bold">
+                                    ⋮
+                                </button>
+                                <div id="menu-guru-mobile-${g.id}" class="hidden fixed bg-white border border-slate-200 rounded-xl shadow-xl z-[9999] min-w-[130px] overflow-hidden text-left">
+                                    <button type="button" onclick="closeAllMenus(); openModalGuru(${g.id})" class="w-full text-left px-4 py-2.5 hover:bg-slate-50 text-slate-700 font-medium text-[11px] border-b border-slate-100">
+                                        ✏️ Edit
+                                    </button>
+                                    <button type="button" onclick="closeAllMenus(); hapusGuru(${g.id})" class="w-full text-left px-4 py-2.5 hover:bg-red-50 text-red-600 font-medium text-[11px]">
+                                        🗑️ Hapus
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5 pt-1">
+                            ${renderProgramBadgesForGuru(g)}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==================== RENDER PROGRAM & KELAS ====================
+        function renderProgramSection() {
+            const q = (document.getElementById('searchProgram')?.value || '').toLowerCase().trim();
+            const filtered = programList.filter(p => {
+                const matchProg = p.nama_program.toLowerCase().includes(q);
+                const matchKelas = (p.daftar_kelas || []).some(k => k.toLowerCase().includes(q));
+                return !q || matchProg || matchKelas;
+            });
+
+            const grid = document.getElementById('programGrid');
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full p-8 text-center text-slate-400 bg-white rounded-2xl border border-slate-200">Tidak ada program yang cocok.</div>`;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(p => {
+                const assignedGurus = guruList.filter(g => Number(g.is_non_guru) !== 1 && (g.programs || []).includes(p.nama_program));
+                return `
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between gap-4 hover:border-violet-300 transition-colors">
+                        <div class="space-y-4">
+                            <div class="flex items-start justify-between gap-3">
+                                <div>
+                                    <h3 class="font-bricolage text-lg font-bold text-slate-900">
+                                        ${escapeHtml(formatProgramLabel(p.nama_program))}
+                                    </h3>
+                                    <p class="text-xs text-slate-400 font-medium mt-0.5">
+                                        ${p.daftar_kelas.length} Kelas &bull; ${assignedGurus.length} Guru Pengajar
+                                    </p>
+                                </div>
+                                <div class="relative flex-shrink-0">
+                                    <button type="button" onclick="toggleMenu('program-${p.id}', event)" class="w-8 h-8 rounded-lg hover:bg-slate-200 flex items-center justify-center transition-colors text-slate-600 font-bold">
+                                        ⋮
+                                    </button>
+                                    <div id="menu-program-${p.id}" class="hidden fixed bg-white border border-slate-200 rounded-xl shadow-xl z-[9999] min-w-[130px] overflow-hidden text-left">
+                                        <button type="button" onclick="closeAllMenus(); openModalProgram(${p.id})" class="w-full text-left px-4 py-2.5 hover:bg-slate-50 text-slate-700 font-medium text-[11px] border-b border-slate-100">
+                                            ✏️ Edit
+                                        </button>
+                                        <button type="button" onclick="closeAllMenus(); hapusProgram(${p.id})" class="w-full text-left px-4 py-2.5 hover:bg-red-50 text-red-600 font-medium text-[11px]">
+                                            🗑️ Hapus
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Daftar Kelas</p>
+                                <div class="flex flex-wrap gap-1.5">
+                                    ${p.daftar_kelas.map(k => `
+                                        <span class="px-2.5 py-1 rounded-lg bg-violet-50 text-violet-700 border border-violet-100 text-xs font-bold">
+                                            ${escapeHtml(k)}
+                                        </span>
+                                    `).join('')}
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Guru Pengajar</p>
+                                    <button onclick="openModalGuruWithProgram(${ JSON.stringify(p.nama_program).replace(/"/g, '&quot;') })"
+                                        class="text-[11px] font-bold text-violet-600 hover:underline">
+                                        + Tambah Guru
+                                    </button>
+                                </div>
+                                ${assignedGurus.length > 0
+                                    ? `<div class="flex flex-wrap gap-1.5">
+                                        ${assignedGurus.map(g => `
+                                            <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">
+                                                ${escapeHtml(g.nama)}
+                                            </span>
+                                        `).join('')}
+                                       </div>`
+                                    : `<p class="text-xs text-slate-400 italic">Belum ada guru ditugaskan ke program ini.</p>`
+                                }
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==================== MODAL GURU & EMAIL ====================
+        function renderGuruProgramCheckboxes(selectedPrograms = []) {
+            const container = document.getElementById('guruProgramCheckboxList');
+            if (programList.length === 0) {
+                container.innerHTML = `<p class="col-span-full text-xs text-slate-400 text-center py-2">Belum ada program. Klik "+ Buat Program Baru" di atas.</p>`;
+                return;
+            }
+            const selectedSet = new Set(selectedPrograms.map(p => p.toLowerCase().trim()));
+            container.innerHTML = programList.map(p => {
+                const checked = selectedSet.has(p.nama_program) ? 'checked' : '';
+                return `
+                    <label class="flex items-center gap-2.5 p-2 rounded-xl bg-white border border-slate-200 hover:border-violet-300 cursor-pointer transition-colors">
+                        <input type="checkbox" name="guruProgramCheck" value="${escapeHtml(p.nama_program)}" ${checked}
+                            class="w-4 h-4 rounded text-violet-600 border-slate-300 focus:ring-violet-500">
+                        <span class="text-xs font-bold text-slate-700">${escapeHtml(formatProgramLabel(p.nama_program))}</span>
+                    </label>
+                `;
+            }).join('');
+        }
+
+        function toggleGuruProgramPicker() {
+            const tipe = document.querySelector('input[name="guruFormTipe"]:checked')?.value || 'guru';
+            const isNonGuru = tipe === 'non_guru';
+            document.getElementById('guruProgramPickerSection').classList.toggle('hidden', isNonGuru);
+            document.getElementById('nonGuruHintSection').classList.toggle('hidden', !isNonGuru);
+        }
+
+        function openModalGuru(id = null, preselectedPrograms = []) {
+            document.getElementById('guruFormId').value = id || '';
+            if (id) {
+                const g = guruList.find(item => item.id === id);
+                if (!g) return;
+                document.getElementById('modalGuruTitle').textContent = 'Edit Guru & Email';
+                document.getElementById('guruFormNama').value = g.nama || '';
+                document.getElementById('guruFormEmail').value = g.email || '';
+                const tipeVal = Number(g.is_non_guru) === 1 ? 'non_guru' : 'guru';
+                document.querySelector(`input[name="guruFormTipe"][value="${tipeVal}"]`).checked = true;
+                renderGuruProgramCheckboxes(g.programs || []);
+            } else {
+                document.getElementById('modalGuruTitle').textContent = 'Tambah Guru & Email';
+                document.getElementById('guruFormNama').value = '';
+                document.getElementById('guruFormEmail').value = '';
+                document.querySelector('input[name="guruFormTipe"][value="guru"]').checked = true;
+                renderGuruProgramCheckboxes(preselectedPrograms);
+            }
+            toggleGuruProgramPicker();
+            document.getElementById('modalGuru').classList.remove('hidden');
+        }
+
+        function openModalGuruWithProgram(programName) {
+            openModalGuru(null, [programName]);
+        }
+
+        function closeModalGuru() {
+            document.getElementById('modalGuru').classList.add('hidden');
+        }
+
+        function openModalProgramFromGuru() {
+            returnToGuruModalWithProgram = true;
+            openModalProgram(null);
+        }
+
+        async function submitGuruForm() {
+            const idRaw = document.getElementById('guruFormId').value;
+            const id = idRaw ? Number(idRaw) : null;
+            const nama = document.getElementById('guruFormNama').value.trim().replace(/\s+/g, ' ');
+            const email = document.getElementById('guruFormEmail').value.toLowerCase().trim();
+            const tipe = document.querySelector('input[name="guruFormTipe"]:checked')?.value || 'guru';
+            const isNonGuru = tipe === 'non_guru' ? 1 : 0;
+            const programs = isNonGuru
+                ? []
+                : Array.from(document.querySelectorAll('input[name="guruProgramCheck"]:checked')).map(cb => cb.value);
+
+            if (!nama) {
+                alert('Nama lengkap guru/staf wajib diisi!');
+                return;
+            }
+            if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                alert('Masukkan alamat email Google yang valid (contoh: nama@gmail.com)!');
+                return;
+            }
+            if (!isNonGuru && programs.length === 0) {
+                alert('Pilih minimal 1 program yang diajar, atau ubah peran menjadi Staf Non-Guru!');
+                return;
+            }
+
+            const btn = document.getElementById('btnSaveGuru');
+            btn.disabled = true;
+            btn.textContent = 'Menyimpan...';
+
+            try {
+                if (isServerBackendSynced) {
+                    const res = await fetchWithAuth(`${API}/master-guru`, {
+                        method: 'POST',
+                        body: JSON.stringify({ id, nama, email, programs, is_non_guru: isNonGuru })
+                    });
+                    const result = await res.json();
+                    if (!res.ok || !result.success) {
+                        throw new Error(result.error || 'Gagal menyimpan data guru');
+                    }
+                    closeModalGuru();
+                    await loadMasterData();
+                    showToast(result.message || 'Data guru & email berhasil disimpan!');
+                } else {
+                    const dup = guruList.find(g => g.email.toLowerCase() === email && g.id !== id);
+                    if (dup) {
+                        throw new Error(`Email tersebut sudah terdaftar atas nama ${dup.nama}!`);
+                    }
+                    if (id) {
+                        const idx = guruList.findIndex(g => g.id === id);
+                        if (idx !== -1) {
+                            guruList[idx] = { ...guruList[idx], nama, email, programs, is_non_guru: isNonGuru };
+                        }
+                    } else {
+                        const nextId = guruList.reduce((max, g) => Math.max(max, g.id || 0), 0) + 1;
+                        guruList.push({ id: nextId, nama, email, programs, is_non_guru: isNonGuru });
+                    }
+                    persistLocalFallbackState();
+                    closeModalGuru();
+                    renderStats();
+                    renderGuruSection();
+                    renderProgramSection();
+                    showToast('Data guru disimpan di browser ini (deploy doc/backend.js untuk sinkron ke semua perangkat).');
+                }
+            } catch (err) {
+                alert('⛔ ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Simpan Guru';
+            }
+        }
+
+        async function hapusGuru(id) {
+            const g = guruList.find(item => item.id === id);
+            if (!g) return;
+
+            if (!confirm(`Hapus "${g.nama}" (${g.email || 'tanpa email'})?\n\nAkses login email ini sebagai Guru/Staf juga akan langsung dicabut.`)) {
+                return;
+            }
+
+            try {
+                if (isServerBackendSynced) {
+                    const res = await fetchWithAuth(`${API}/master-guru/delete`, {
+                        method: 'POST',
+                        body: JSON.stringify({ id })
+                    });
+                    const result = await res.json();
+                    if (!res.ok || !result.success) {
+                        throw new Error(result.error || 'Gagal menghapus guru');
+                    }
+                    await loadMasterData();
+                    showToast(result.message || 'Guru & akses email berhasil dihapus!');
+                } else {
+                    guruList = guruList.filter(item => item.id !== id);
+                    persistLocalFallbackState();
+                    renderStats();
+                    renderGuruSection();
+                    renderProgramSection();
+                    showToast('Data guru dihapus dari browser ini.');
+                }
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
+        // ==================== MODAL PROGRAM & KELAS ====================
+        function renderKelasChips() {
+            const container = document.getElementById('kelasChipsContainer');
+            if (activeKelasChips.length === 0) {
+                container.innerHTML = `<span class="text-xs text-slate-400 italic">Belum ada kelas ditambahkan. Ketik nama kelas di atas lalu klik + Tambah.</span>`;
+                return;
+            }
+            container.innerHTML = activeKelasChips.map((k, idx) => `
+                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-100 text-violet-800 text-xs font-bold">
+                    ${escapeHtml(k)}
+                    <button type="button" onclick="removeKelasChip(${idx})" class="text-violet-500 hover:text-red-600 font-bold ml-0.5" title="Hapus kelas">✕</button>
+                </span>
+            `).join('');
+        }
+
+        function addKelasChipFromInput() {
+            const inp = document.getElementById('kelasChipInput');
+            const raw = inp.value;
+            if (!raw.trim()) return;
+
+            raw.split(',').forEach(part => {
+                const clean = part.trim().replace(/\s+/g, ' ');
+                if (clean && !activeKelasChips.some(existing => existing.toLowerCase() === clean.toLowerCase())) {
+                    activeKelasChips.push(clean);
+                }
+            });
+
+            inp.value = '';
+            renderKelasChips();
+            inp.focus();
+        }
+
+        function handleKelasInputKeydown(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                addKelasChipFromInput();
+            }
+        }
+
+        function removeKelasChip(idx) {
+            activeKelasChips.splice(idx, 1);
+            renderKelasChips();
+        }
+
+        function openModalProgram(id = null) {
+            if (!id && !returnToGuruModalWithProgram) {
+                returnToGuruModalWithProgram = false;
+            }
+            document.getElementById('programFormId').value = id || '';
+            document.getElementById('kelasChipInput').value = '';
+
+            if (id) {
+                const p = programList.find(item => item.id === id);
+                if (!p) return;
+                document.getElementById('modalProgramTitle').textContent = 'Edit Program & Kelas';
+                document.getElementById('programFormNama').value = formatProgramLabel(p.nama_program);
+                activeKelasChips = [...(p.daftar_kelas || [])];
+            } else {
+                document.getElementById('modalProgramTitle').textContent = 'Tambah Program & Kelas';
+                document.getElementById('programFormNama').value = '';
+                activeKelasChips = [];
+            }
+
+            renderKelasChips();
+            document.getElementById('modalProgram').classList.remove('hidden');
+        }
+
+        function closeModalProgram() {
+            returnToGuruModalWithProgram = false;
+            document.getElementById('modalProgram').classList.add('hidden');
+        }
+
+        async function submitProgramForm() {
+            // Jika masih ada teks kelas yang diketik tapi belum diklik "+ Tambah", otomatis masukkan
+            const pendingInput = document.getElementById('kelasChipInput').value.trim();
+            if (pendingInput) {
+                addKelasChipFromInput();
+            }
+
+            const idRaw = document.getElementById('programFormId').value;
+            const id = idRaw ? Number(idRaw) : null;
+            const namaProgram = document.getElementById('programFormNama').value.toLowerCase().trim().replace(/\s+/g, ' ');
+            const daftarKelas = [...activeKelasChips];
+
+            if (!namaProgram) {
+                alert('Nama program wajib diisi!');
+                return;
+            }
+            if (daftarKelas.length === 0) {
+                alert('Tambahkan minimal 1 kelas untuk program ini!');
+                return;
+            }
+
+            const shouldReturnToGuru = returnToGuruModalWithProgram;
+            const currentlyCheckedInGuruModal = shouldReturnToGuru
+                ? Array.from(document.querySelectorAll('input[name="guruProgramCheck"]:checked')).map(cb => cb.value)
+                : [];
+
+            const btn = document.getElementById('btnSaveProgram');
+            btn.disabled = true;
+            btn.textContent = 'Menyimpan...';
+
+            try {
+                if (isServerBackendSynced) {
+                    const res = await fetchWithAuth(`${API}/master-program`, {
+                        method: 'POST',
+                        body: JSON.stringify({ id, nama_program: namaProgram, daftar_kelas: daftarKelas })
+                    });
+                    const result = await res.json();
+                    if (!res.ok || !result.success) {
+                        throw new Error(result.error || 'Gagal menyimpan program');
+                    }
+                    closeModalProgram();
+                    await loadMasterData();
+                    if (shouldReturnToGuru) {
+                        renderGuruProgramCheckboxes([...currentlyCheckedInGuruModal, namaProgram]);
+                    }
+                    showToast(result.message || 'Program & kelas berhasil disimpan!');
+                } else {
+                    const dup = programList.find(p => p.nama_program === namaProgram && p.id !== id);
+                    if (dup) {
+                        throw new Error('Program tersebut sudah terdaftar!');
+                    }
+                    if (id) {
+                        const idx = programList.findIndex(p => p.id === id);
+                        if (idx !== -1) {
+                            const oldProg = programList[idx].nama_program;
+                            programList[idx] = { ...programList[idx], nama_program: namaProgram, daftar_kelas: daftarKelas };
+                            if (oldProg !== namaProgram) {
+                                guruList = guruList.map(g => ({
+                                    ...g,
+                                    programs: (g.programs || []).map(p => p === oldProg ? namaProgram : p)
+                                }));
+                            }
+                        }
+                    } else {
+                        const nextId = programList.reduce((max, p) => Math.max(max, p.id || 0), 0) + 1;
+                        programList.push({ id: nextId, nama_program: namaProgram, daftar_kelas: daftarKelas });
+                        programList.sort((a, b) => a.nama_program.localeCompare(b.nama_program, 'id', { sensitivity: 'base' }));
+                    }
+                    persistLocalFallbackState();
+                    closeModalProgram();
+                    renderStats();
+                    renderGuruSection();
+                    renderProgramSection();
+                    if (shouldReturnToGuru) {
+                        renderGuruProgramCheckboxes([...currentlyCheckedInGuruModal, namaProgram]);
+                    }
+                    showToast('Program & kelas disimpan di browser ini (deploy doc/backend.js untuk sinkron ke semua perangkat).');
+                }
+            } catch (err) {
+                alert('⛔ ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Simpan Program';
+            }
+        }
+
+        async function hapusProgram(id) {
+            const p = programList.find(item => item.id === id);
+            if (!p) return;
+
+            const assignedCount = guruList.filter(g => (g.programs || []).includes(p.nama_program)).length;
+            const extraWarn = assignedCount > 0
+                ? `\n\nCatatan: Ada ${assignedCount} guru yang terhubung ke program ini (penugasan program tersebut akan dilepas dari guru terkait).`
+                : '';
+
+            if (!confirm(`Hapus program "${formatProgramLabel(p.nama_program)}" beserta daftar kelasnya?${extraWarn}`)) {
+                return;
+            }
+
+            try {
+                if (isServerBackendSynced) {
+                    const res = await fetchWithAuth(`${API}/master-program/delete`, {
+                        method: 'POST',
+                        body: JSON.stringify({ id })
+                    });
+                    const result = await res.json();
+                    if (!res.ok || !result.success) {
+                        throw new Error(result.error || 'Gagal menghapus program');
+                    }
+                    await loadMasterData();
+                    showToast(result.message || 'Program berhasil dihapus!');
+                } else {
+                    programList = programList.filter(item => item.id !== id);
+                    guruList = guruList.map(g => ({
+                        ...g,
+                        programs: (g.programs || []).filter(prog => prog !== p.nama_program)
+                    }));
+                    persistLocalFallbackState();
+                    renderStats();
+                    renderGuruSection();
+                    renderProgramSection();
+                    showToast('Program dihapus dari browser ini.');
+                }
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
+        // ==================== MENUS & UI ACTIONS ====================
+        function closeAllMenus() {
+            document.querySelectorAll('[id^="menu-"]').forEach(menu => menu.classList.add('hidden'));
+        }
+
+        function toggleMenu(id, event) {
+            event.stopPropagation();
+            document.querySelectorAll('[id^="menu-"]').forEach(menu => {
+                if (menu.id !== `menu-${id}`) menu.classList.add('hidden');
+            });
+
+            const menu = document.getElementById(`menu-${id}`);
+            if (!menu) return;
+
+            const button = event.currentTarget;
+            const rect = button.getBoundingClientRect();
+
+            menu.classList.toggle('hidden');
+
+            if (!menu.classList.contains('hidden')) {
+                const menuHeight = menu.offsetHeight;
+                const menuWidth = menu.offsetWidth || 130;
+                const spaceBelow = window.innerHeight - rect.bottom;
+
+                if (spaceBelow < (menuHeight + 20)) {
+                    menu.style.top = `${Math.max(8, rect.top - menuHeight - 5)}px`;
+                } else {
+                    menu.style.top = `${rect.bottom + 5}px`;
+                }
+
+                let left = rect.right - menuWidth;
+                if (left < 8) left = 8;
+                menu.style.left = `${left}px`;
+            }
+        }
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('[onclick^="toggleMenu"]') && !e.target.closest('[id^="menu-"]')) {
+                closeAllMenus();
+            }
+        });
+
+        window.addEventListener('scroll', closeAllMenus, true);
+        window.addEventListener('resize', closeAllMenus);
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (!isAdminStaff()) {
+                alert('⛔ Akses Ditolak: Halaman ini khusus Admin.');
+                window.location.href = 'dashboard.html';
+                return;
+            }
+            loadMasterData();
+        });
+    </script>
+</body>
+
+</html>

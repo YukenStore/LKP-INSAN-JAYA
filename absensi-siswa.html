@@ -11,8 +11,8 @@
 
     <script src="https://cdn.tailwindcss.com"></script>
 
-    <script src="js/config.js?v=5.2"></script>
-    <script src="js/common.js?v=5.2"></script>
+    <script src="js/config.js?v=5.3"></script>
+    <script src="js/common.js?v=5.3"></script>
     <script>
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('sw.js')
@@ -185,7 +185,10 @@
         async function loadDataAbsensi() {
             try {
                 document.getElementById('inpProgram').innerHTML = '<option value="">⏳ Memuat program...</option>';
-                const res = await fetchWithAuth(`${API_URL}/api/data`);
+                const [res] = await Promise.all([
+                    fetchWithAuth(`${API_URL}/api/data`),
+                    window.masterConfigReady
+                ]);
                 const data = await res.json();
                 
                 // Urutkan siswa secara alfabetis sebelum dikelompokkan
